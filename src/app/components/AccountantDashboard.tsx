@@ -12,6 +12,7 @@ import { useRoleNavigation } from '../../lib/navigation/useRoleNavigation';
 import { reportsService, type ReportSession, type FinancialReportResponse } from '../../lib/services/reportsService';
 import { patientFileService } from '../../lib/services/patientFileService';
 import { authService } from '../../lib/services/authService';
+import DashboardShell from './DashboardShell';
 import { toast } from 'sonner';
 
 const CHART_COLORS = ['#e91e8c', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#6366f1'];
@@ -27,6 +28,7 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
   const { isTabVisible } = useRoleNavigation('accountant');
   const reportsEnabled = isTabVisible('reports');
   const [activeView, setActiveView] = useState<ReportView>('overview');
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   // Sessions list state
   const [sessions, setSessions] = useState<ReportSession[]>([]);
@@ -152,28 +154,8 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
     { label: 'By Service', view: 'services', icon: <Scissors className="w-4 h-4" /> },
   ];
 
-  return (
-    <div className={embedded ? '' : 'min-h-screen flex flex-col md:flex-row bg-gray-50'}>
-      {!embedded && (
-        <aside className="bg-white border-b md:border-r border-gray-200 w-full md:w-64 flex-shrink-0 p-6">
-          <div className="flex items-center gap-2 mb-2">
-            <DollarSign className="w-6 h-6 text-emerald-600" />
-            <span className="text-lg text-gray-900">BeautyClinic</span>
-          </div>
-          <p className="text-sm text-gray-600">{user?.name}</p>
-          <p className="text-xs text-gray-500">{user?.email}</p>
-          <span className="inline-block mt-2 px-2 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full">Accountant</span>
-          <button
-            onClick={() => authService.logout().then(() => logout())}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 mt-8"
-          >
-            <LogOut className="w-5 h-5" />
-            Logout
-          </button>
-        </aside>
-      )}
-
-      <main className="flex-1 p-4 md:p-8 overflow-auto">
+  const body = (
+    <>
         <h1 className="text-2xl text-gray-900 mb-2">{embedded ? 'Financial Reports' : 'Financial Reports & Analytics'}</h1>
 
         {/* Date filters */}
@@ -566,7 +548,6 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
             )}
           </div>
         )}
-      </main>
 
       {/* Edit session modal */}
       {editingSession && (
@@ -601,6 +582,44 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
           </div>
         </div>
       )}
-    </div>
+    </>
+  );
+
+  if (embedded) {
+    return <div className="overflow-auto">{body}</div>;
+  }
+
+  return (
+    <DashboardShell
+      mobileOpen={mobileOpen}
+      onMobileOpenChange={setMobileOpen}
+      mobileTitle="Accountant"
+      accentClassName="text-emerald-600"
+      header={
+        <>
+          <div className="flex items-center gap-2 mb-2">
+            <DollarSign className="w-6 h-6 text-emerald-600" />
+            <span className="text-lg text-gray-900">BeautyClinic</span>
+          </div>
+          <p className="text-sm text-gray-600">{user?.name}</p>
+          <p className="text-xs text-gray-500">{user?.email}</p>
+          <span className="inline-block mt-2 px-2 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full">Accountant</span>
+        </>
+      }
+      sidebar={
+        <div className="p-4 mt-auto border-t border-gray-200">
+          <button
+            type="button"
+            onClick={() => authService.logout().then(() => logout())}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50"
+          >
+            <LogOut className="w-5 h-5" />
+            Logout
+          </button>
+        </div>
+      }
+    >
+      {body}
+    </DashboardShell>
   );
 }

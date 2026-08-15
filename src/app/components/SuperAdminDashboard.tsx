@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../App';
 import CalendarView from './CalendarView';
+import DashboardShell from './DashboardShell';
 import { authService } from '../../lib/services/authService';
 import {
   superAdminService,
@@ -42,6 +43,7 @@ type Tab = 'calendar' | 'tab-visibility' | 'modules' | 'features' | 'activity' |
 export default function SuperAdminDashboard() {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('modules');
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const [modules, setModules] = useState<SystemModule[]>([]);
   const [featureFlags, setFeatureFlags] = useState<SystemFeatureFlag[]>([]);
@@ -267,9 +269,13 @@ export default function SuperAdminDashboard() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-gray-50">
-      <aside className="bg-white border-b md:border-r border-gray-200 w-full md:w-64 flex-shrink-0 flex flex-col min-h-0">
-        <div className="p-6 flex-shrink-0">
+    <DashboardShell
+      mobileOpen={mobileOpen}
+      onMobileOpenChange={setMobileOpen}
+      mobileTitle="Super Admin"
+      accentClassName="text-amber-600"
+      header={
+        <>
           <div className="flex items-center gap-2 mb-2">
             <Shield className="w-6 h-6 text-amber-600" />
             <span className="text-lg font-semibold text-gray-900">Super Admin</span>
@@ -279,36 +285,45 @@ export default function SuperAdminDashboard() {
           <span className="inline-block mt-2 px-2 py-1 bg-amber-100 text-amber-800 text-xs rounded-full font-medium">
             Full system control
           </span>
-        </div>
-        <nav className="flex-1 overflow-y-auto min-h-0 p-4 space-y-1">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                  activeTab === tab.id ? 'bg-amber-50 text-amber-800' : 'text-gray-700 hover:bg-gray-100'
-                }`}
-              >
-                <Icon className="w-5 h-5 flex-shrink-0" />
-                <span className="text-left truncate">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-        <div className="p-4 flex-shrink-0 border-t border-gray-200">
-          <button
-            onClick={() => authService.logout().then(() => logout())}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"
-          >
-            <LogOut className="w-5 h-5" />
-            Logout
-          </button>
-        </div>
-      </aside>
-
-      <main className="flex-1 p-4 md:p-8 overflow-auto">
+        </>
+      }
+      sidebar={
+        <>
+          <nav className="flex-1 overflow-y-auto min-h-0 p-4 space-y-1">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setMobileOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                    activeTab === tab.id ? 'bg-amber-50 text-amber-800' : 'text-gray-700 hover:bg-gray-100'
+                  }`}
+                >
+                  <Icon className="w-5 h-5 flex-shrink-0" />
+                  <span className="text-left truncate">{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+          <div className="p-4 flex-shrink-0 border-t border-gray-200">
+            <button
+              type="button"
+              onClick={() => authService.logout().then(() => logout())}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"
+            >
+              <LogOut className="w-5 h-5" />
+              Logout
+            </button>
+          </div>
+        </>
+      }
+    >
+      <div className="overflow-auto">
         {activeTab === 'calendar' && <CalendarView />}
         {activeTab === 'tab-visibility' && (
           <div>
@@ -795,7 +810,7 @@ export default function SuperAdminDashboard() {
             )}
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </DashboardShell>
   );
 }

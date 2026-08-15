@@ -9,6 +9,8 @@ import {
   Bell,
   FolderOpen,
   Package,
+  Menu,
+  X,
 } from "lucide-react";
 import { useAuth } from "../App";
 import type { Appointment } from "./CalendarView";
@@ -63,6 +65,7 @@ export default function DoctorPortal() {
   const { user, logout } = useAuth();
   const { sidebarTabs, isTabVisible } = useRoleNavigation('doctor');
   const [activeTab, setActiveTab] = useState<"calendar" | "patients-day" | "my-patients" | "materials-tools">("calendar");
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [view, setView] = useState<"daily" | "monthly">("daily");
   const [currentDate, setCurrentDate] = useState(new Date());
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -210,8 +213,32 @@ export default function DoctorPortal() {
 
   return (
     <div className="min-h-screen flex flex-col" data-testid="doctor-portal">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-4 md:px-8 py-4">
+      {/* Mobile top bar */}
+      <div className="md:hidden sticky top-0 z-30 flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200">
+        <button
+          type="button"
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          onClick={() => setMobileOpen((o) => !o)}
+          className="p-2 -ml-1 rounded-lg hover:bg-gray-100 text-pink-600"
+        >
+          {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+        </button>
+        <div className="flex-1 min-w-0">
+          <p className="text-base font-medium text-gray-900 truncate">Doctor Portal</p>
+          <p className="text-xs text-gray-600 truncate">{user?.name}</p>
+        </div>
+        <button
+          type="button"
+          onClick={logout}
+          className="p-2 rounded-lg text-gray-700 hover:bg-gray-100"
+          aria-label="Logout"
+        >
+          <LogOut className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Desktop header */}
+      <header className="hidden md:block bg-white border-b border-gray-200 px-4 md:px-8 py-4">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl text-gray-900">
@@ -226,14 +253,78 @@ export default function DoctorPortal() {
             className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
           >
             <LogOut className="w-5 h-5" />
-            <span className="hidden sm:inline">Logout</span>
+            <span>Logout</span>
           </button>
         </div>
       </header>
 
+      {/* Mobile drawer */}
+      <div
+        className={`md:hidden fixed inset-0 z-40 ${mobileOpen ? "pointer-events-auto" : "pointer-events-none"}`}
+        aria-hidden={!mobileOpen}
+      >
+        <button
+          type="button"
+          aria-label="Close menu"
+          className={`absolute inset-0 bg-black/40 transition-opacity duration-200 ${mobileOpen ? "opacity-100" : "opacity-0"}`}
+          onClick={() => setMobileOpen(false)}
+        />
+        <aside
+          className={`absolute inset-y-0 left-0 w-[min(18rem,85vw)] bg-white shadow-xl flex flex-col transform transition-transform duration-200 ease-out ${
+            mobileOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+            <span className="text-sm font-medium text-gray-900">Menu</span>
+            <button type="button" aria-label="Close menu" onClick={() => setMobileOpen(false)} className="p-2 rounded-lg hover:bg-gray-100">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <nav className="p-4 space-y-1 flex-1 overflow-y-auto">
+            {sidebarTabs.map((tab) => {
+              const icons: Record<string, typeof Calendar> = {
+                calendar: Calendar,
+                "patients-day": Bell,
+                "my-patients": FolderOpen,
+                "materials-tools": Package,
+              };
+              const Icon = icons[tab.id] ?? Calendar;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id as typeof activeTab);
+                    setMobileOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                    activeTab === tab.id
+                      ? "bg-pink-50 text-pink-700"
+                      : "text-gray-700 hover:bg-gray-50"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="p-4 border-t border-gray-200">
+            <button
+              type="button"
+              onClick={logout}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50"
+            >
+              <LogOut className="w-5 h-5" />
+              Logout
+            </button>
+          </div>
+        </aside>
+      </div>
+
       <div className="flex-1 p-4 md:p-8">
-        {/* Navigation Tabs */}
-        <div className="mb-6 border-b border-gray-200">
+        {/* Desktop Navigation Tabs */}
+        <div className="mb-6 border-b border-gray-200 hidden md:block">
           <div className="flex flex-wrap gap-2">
             {sidebarTabs.map((tab) => {
               const icons: Record<string, typeof Calendar> = {

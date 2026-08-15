@@ -11,6 +11,7 @@ import NotificationPanel from './NotificationPanel';
 import PatientsOfDayView from './PatientsOfDayView';
 import CouponsView from './CouponsView';
 import MaterialsToolsView from './MaterialsToolsView';
+import DashboardShell from './DashboardShell';
 import { appointmentService } from '../../lib/services/appointmentService';
 import { formatLocalDateYYYYMMDD } from '../../lib/date';
 import { useRoleNavigation, useSyncActiveTab } from '../../lib/navigation/useRoleNavigation';
@@ -30,6 +31,7 @@ const TAB_ICONS: Record<Tab, LucideIcon> = {
 export default function AssistantPortal() {
   const [activeTab, setActiveTab] = useState<Tab>('calendar');
   const [showNotifications, setShowNotifications] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const { user, logout } = useAuth();
   const { sidebarTabs, footerTabs, isTabVisible } = useRoleNavigation('assistant');
@@ -59,11 +61,18 @@ export default function AssistantPortal() {
 
   const showNotificationsFooter = footerTabs.some((t) => t.id === 'notifications');
 
+  const selectTab = (id: Tab) => {
+    setActiveTab(id);
+    setMobileOpen(false);
+  };
+
   return (
-    <div className="min-h-screen flex flex-col md:flex-row">
-      {/* Sidebar */}
-      <aside className="bg-white border-b md:border-r md:border-b-0 border-gray-200 w-full md:w-64 flex-shrink-0 flex flex-col min-h-0">
-        <div className="p-6 border-b border-gray-200 flex-shrink-0">
+    <DashboardShell
+      mobileOpen={mobileOpen}
+      onMobileOpenChange={setMobileOpen}
+      mobileTitle="Assistant"
+      header={
+        <>
           <div className="flex items-center gap-2 mb-2">
             <Sparkles className="w-6 h-6 text-pink-600" />
             <span className="text-lg text-gray-900">BeautyClinic</span>
@@ -75,79 +84,81 @@ export default function AssistantPortal() {
               Assistant
             </span>
           </div>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto min-h-0 p-4">
-          <div className="space-y-1">
-            {sidebarTabs.map((tab) => {
-              const Icon = TAB_ICONS[tab.id as Tab] ?? Sparkles;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as Tab)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-pink-50 text-pink-700'
-                      : 'text-gray-700 hover:bg-gray-50'
-                  }`}
-                >
-                  <Icon className="w-5 h-5 flex-shrink-0" />
-                  <span className="text-left truncate">{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-
-        <div className="p-4 flex-shrink-0 border-t border-gray-200 space-y-1">
-          {showNotificationsFooter && (
+        </>
+      }
+      sidebar={
+        <>
+          <nav className="flex-1 overflow-y-auto min-h-0 p-4">
+            <div className="space-y-1">
+              {sidebarTabs.map((tab) => {
+                const Icon = TAB_ICONS[tab.id as Tab] ?? Sparkles;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => selectTab(tab.id as Tab)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+                      activeTab === tab.id
+                        ? 'bg-pink-50 text-pink-700'
+                        : 'text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5 flex-shrink-0" />
+                    <span className="text-left truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+          <div className="p-4 flex-shrink-0 border-t border-gray-200 space-y-1">
+            {showNotificationsFooter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNotifications(!showNotifications);
+                  setMobileOpen(false);
+                }}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors relative"
+              >
+                <BellIcon className="w-5 h-5" />
+                <span>Notifications</span>
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 w-2 h-2 bg-red-500 rounded-full" />
+              </button>
+            )}
             <button
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors relative"
+              type="button"
+              onClick={logout}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
             >
-              <BellIcon className="w-5 h-5" />
-              <span>Notifications</span>
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 w-2 h-2 bg-red-500 rounded-full"></span>
+              <LogOut className="w-5 h-5" />
+              <span>Logout</span>
             </button>
-          )}
-          <button
-            onClick={logout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-          >
-            <LogOut className="w-5 h-5" />
-            <span>Logout</span>
-          </button>
-        </div>
-      </aside>
+          </div>
+        </>
+      }
+    >
+      {sidebarTabs.length === 0 && (
+        <p className="text-gray-500">No modules are enabled for your account. Contact a super admin.</p>
+      )}
 
-      {/* Main Content */}
-      <main className="flex-1 p-4 md:p-8 relative">
-        {sidebarTabs.length === 0 && (
-          <p className="text-gray-500">No modules are enabled for your account. Contact a super admin.</p>
-        )}
+      {activeTab === 'calendar' && isTabVisible('calendar') && <CalendarView />}
+      {activeTab === 'patients-day' && isTabVisible('patients-day') && (
+        <PatientsOfDayView
+          appointments={appointments}
+          userRole="assistant"
+          currentUserId={user.id}
+          onAppointmentsChange={loadPatientsOfDayAppointments}
+        />
+      )}
+      {activeTab === 'patients' && isTabVisible('patients') && <PatientsView />}
+      {activeTab === 'doctors' && isTabVisible('doctors') && <DoctorsView />}
+      {activeTab === 'services' && isTabVisible('services') && <ServicesView />}
+      {activeTab === 'coupons' && isTabVisible('coupons') && <CouponsView />}
+      {activeTab === 'materials-tools' && isTabVisible('materials-tools') && <MaterialsToolsView />}
 
-        {activeTab === 'calendar' && isTabVisible('calendar') && <CalendarView />}
-        {activeTab === 'patients-day' && isTabVisible('patients-day') && (
-          <PatientsOfDayView
-            appointments={appointments}
-            userRole="assistant"
-            currentUserId={user.id}
-            onAppointmentsChange={loadPatientsOfDayAppointments}
-          />
-        )}
-        {activeTab === 'patients' && isTabVisible('patients') && <PatientsView />}
-        {activeTab === 'doctors' && isTabVisible('doctors') && <DoctorsView />}
-        {activeTab === 'services' && isTabVisible('services') && <ServicesView />}
-        {activeTab === 'coupons' && isTabVisible('coupons') && <CouponsView />}
-        {activeTab === 'materials-tools' && isTabVisible('materials-tools') && (
-          <MaterialsToolsView />
-        )}
-
-        {/* Notification Panel */}
-        {showNotifications && showNotificationsFooter && (
-          <NotificationPanel onClose={() => setShowNotifications(false)} />
-        )}
-      </main>
-    </div>
+      {showNotifications && showNotificationsFooter && (
+        <NotificationPanel onClose={() => setShowNotifications(false)} />
+      )}
+    </DashboardShell>
   );
 }
