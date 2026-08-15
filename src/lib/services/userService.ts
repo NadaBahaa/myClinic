@@ -62,6 +62,16 @@ export const userService = {
     return mapApiUser(unwrapLaravelData(raw));
   },
 
+  async resetPassword(uuid: string, password: string, passwordConfirmation: string): Promise<void> {
+    await apiFetch(`/users/${uuid}/password`, {
+      method: 'PUT',
+      body: {
+        password,
+        password_confirmation: passwordConfirmation,
+      },
+    });
+  },
+
   async remove(uuid: string): Promise<void> {
     await apiFetch(`/users/${uuid}`, { method: 'DELETE' });
   },

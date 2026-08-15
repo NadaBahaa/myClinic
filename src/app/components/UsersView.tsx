@@ -86,7 +86,11 @@ export default function UsersView() {
           practitionerTypeId: user.practitionerTypeId,
           ...(user.password?.trim() ? { password: user.password } : {}),
         });
-        toast.success('User updated successfully');
+        toast.success(
+          user.password?.trim()
+            ? 'User updated and password reset'
+            : 'User updated successfully',
+        );
         await refreshSessionIfSelf(user.id);
       } else {
         if (!user.password?.trim()) {

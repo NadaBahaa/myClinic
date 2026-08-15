@@ -13,6 +13,7 @@ import {
   Network,
   Calendar,
   PanelTopOpen,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../App';
 import CalendarView from './CalendarView';
@@ -60,6 +61,9 @@ export default function SuperAdminDashboard() {
   const [showAddUser, setShowAddUser] = useState(false);
   const [addUserForm, setAddUserForm] = useState({ name: '', email: '', password: '', role: 'assistant' as string });
   const [savingUser, setSavingUser] = useState(false);
+  const [resetPasswordUser, setResetPasswordUser] = useState<SystemUser | null>(null);
+  const [resetPasswordForm, setResetPasswordForm] = useState({ password: '', confirm: '' });
+  const [resettingPassword, setResettingPassword] = useState(false);
 
   const [apiLogs, setApiLogs] = useState<any[]>([]);
   const [apiLogMeta, setApiLogMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
@@ -220,6 +224,33 @@ export default function SuperAdminDashboard() {
       toast.error(e?.message || 'Failed to create user');
     } finally {
       setSavingUser(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetPasswordUser) return;
+    if (resetPasswordForm.password.length < 6) {
+      toast.error('Password must be at least 6 characters');
+      return;
+    }
+    if (resetPasswordForm.password !== resetPasswordForm.confirm) {
+      toast.error('Password confirmation does not match');
+      return;
+    }
+    setResettingPassword(true);
+    try {
+      await userService.resetPassword(
+        resetPasswordUser.id,
+        resetPasswordForm.password,
+        resetPasswordForm.confirm,
+      );
+      toast.success(`Password reset for ${resetPasswordUser.name}`);
+      setResetPasswordUser(null);
+      setResetPasswordForm({ password: '', confirm: '' });
+    } catch (e: any) {
+      toast.error(e?.message || 'Failed to reset password');
+    } finally {
+      setResettingPassword(false);
     }
   };
 
@@ -684,7 +715,7 @@ export default function SuperAdminDashboard() {
             <div className="flex justify-between items-start mb-6">
               <div>
                 <h1 className="text-2xl text-gray-900 mb-2">Users & Roles</h1>
-                <p className="text-gray-600">View all users, activate or deactivate accounts. Deactivated users cannot log in.</p>
+                <p className="text-gray-600">View all users, activate or deactivate accounts, and reset passwords. Deactivated users cannot log in.</p>
               </div>
               <button
                 onClick={() => setShowAddUser(true)}
@@ -724,14 +755,30 @@ export default function SuperAdminDashboard() {
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          {u.role !== 'superadmin' && u.id !== user?.id && (
-                            <Switch
-                              checked={u.isActive}
-                              onCheckedChange={(checked) => handleUserActiveToggle(u, checked)}
-                            />
-                          )}
-                          {u.role === 'superadmin' && <span className="text-xs text-gray-400">—</span>}
-                          {u.id === user?.id && <span className="text-xs text-gray-400">You</span>}
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResetPasswordUser(u);
+                                setResetPasswordForm({ password: '', confirm: '' });
+                              }}
+                              className="inline-flex items-center gap-1 text-amber-700 hover:text-amber-900 text-xs font-medium"
+                              title="Reset password"
+                            >
+                              <KeyRound className="w-4 h-4" />
+                              Reset password
+                            </button>
+                            {u.role !== 'superadmin' && u.id !== user?.id && (
+                              <Switch
+                                checked={u.isActive}
+                                onCheckedChange={(checked) => handleUserActiveToggle(u, checked)}
+                              />
+                            )}
+                            {u.role === 'superadmin' && u.id !== user?.id && (
+                              <span className="text-xs text-gray-400">Active only</span>
+                            )}
+                            {u.id === user?.id && <span className="text-xs text-gray-400">You</span>}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -800,6 +847,62 @@ export default function SuperAdminDashboard() {
                     </button>
                     <button
                       onClick={() => { setShowAddUser(false); setAddUserForm({ name: '', email: '', password: '', role: 'assistant' }); }}
+                      className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {resetPasswordUser && (
+              <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+                  <h2 className="text-lg font-semibold text-gray-900 mb-1">Reset password</h2>
+                  <p className="text-sm text-gray-600 mb-4">
+                    Set a new password for <strong>{resetPasswordUser.name}</strong> ({resetPasswordUser.email}).
+                    Their existing sessions will be signed out.
+                  </p>
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">New password</label>
+                      <input
+                        type="password"
+                        value={resetPasswordForm.password}
+                        onChange={(e) => setResetPasswordForm((f) => ({ ...f, password: e.target.value }))}
+                        className="border border-gray-300 rounded-lg px-3 py-2 w-full"
+                        placeholder="Min 6 characters"
+                        autoComplete="new-password"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Confirm password</label>
+                      <input
+                        type="password"
+                        value={resetPasswordForm.confirm}
+                        onChange={(e) => setResetPasswordForm((f) => ({ ...f, confirm: e.target.value }))}
+                        className="border border-gray-300 rounded-lg px-3 py-2 w-full"
+                        placeholder="Repeat password"
+                        autoComplete="new-password"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-2 mt-6">
+                    <button
+                      type="button"
+                      onClick={handleResetPassword}
+                      disabled={resettingPassword}
+                      className="flex-1 px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      {resettingPassword ? 'Saving…' : 'Update password'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetPasswordUser(null);
+                        setResetPasswordForm({ password: '', confirm: '' });
+                      }}
                       className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                     >
                       Cancel

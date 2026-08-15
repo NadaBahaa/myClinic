@@ -108,6 +108,7 @@ export default function UserDetailModal({ user, saving = false, onClose, onSave,
         };
 
   const [formData, setFormData] = useState<SystemUser>(() => buildFormState(user));
+  const [passwordConfirm, setPasswordConfirm] = useState('');
 
   const selectedPractitionerType = formData.practitionerTypeId 
     ? getPractitionerTypeById(formData.practitionerTypeId)
@@ -165,7 +166,16 @@ export default function UserDetailModal({ user, saving = false, onClose, onSave,
     }
 
     // Validate password length
-    if (!isEditing && formData.password.length < 6) {
+    if (formData.password.trim()) {
+      if (formData.password.length < 6) {
+        toast.error('Password must be at least 6 characters long');
+        return;
+      }
+      if (formData.password !== passwordConfirm) {
+        toast.error('Password confirmation does not match');
+        return;
+      }
+    } else if (!isEditing) {
       toast.error('Password must be at least 6 characters long');
       return;
     }
@@ -244,21 +254,43 @@ export default function UserDetailModal({ user, saving = false, onClose, onSave,
               <div>
                 <label className="block mb-2 text-gray-700 flex items-center gap-2">
                   <Lock className="w-4 h-4" />
-                  Password {isEditing && '(leave blank to keep current)'}
+                  {isEditing ? 'New password (optional)' : 'Password *'}
                 </label>
                 <input
                   type="password"
                   value={formData.password}
                   onChange={(e) => handleChange('password', e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600"
-                  placeholder="••••••••"
+                  placeholder={isEditing ? 'Leave blank to keep current password' : '••••••••'}
                   required={!isEditing}
                   minLength={6}
+                  autoComplete="new-password"
                 />
                 <p className="text-sm text-gray-500 mt-1">
-                  Minimum 6 characters
+                  {isEditing
+                    ? 'Enter a new password to reset this user’s login. Minimum 6 characters.'
+                    : 'Minimum 6 characters'}
                 </p>
               </div>
+
+              {(formData.password.trim().length > 0 || !isEditing) && (
+                <div>
+                  <label className="block mb-2 text-gray-700 flex items-center gap-2">
+                    <Lock className="w-4 h-4" />
+                    Confirm password {isEditing ? '' : '*'}
+                  </label>
+                  <input
+                    type="password"
+                    value={passwordConfirm}
+                    onChange={(e) => setPasswordConfirm(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600"
+                    placeholder="••••••••"
+                    required={!isEditing || formData.password.trim().length > 0}
+                    minLength={6}
+                    autoComplete="new-password"
+                  />
+                </div>
+              )}
             </div>
           </div>
 

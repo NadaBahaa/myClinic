@@ -60,10 +60,14 @@ Route::prefix('v1')->group(function () {
         Route::get('system/users',         [SuperAdminController::class, 'users'])->middleware('role:superadmin');
         Route::put('system/users/{uuid}/active', [SuperAdminController::class, 'setUserActive'])->middleware('role:superadmin');
 
-        // ── Admin only ───────────────────────────────────────────────────
+        // ── Admin + Super Admin: staff user management ───────────────────
+        Route::middleware('role:admin,superadmin')->group(function () {
+            Route::put('users/{uuid}/password', [UserController::class, 'resetPassword']);
+            Route::apiResource('users', UserController::class);
+        });
+
         Route::middleware('role:admin')->group(function () {
             Route::get('activity-log', [ActivityLogController::class, 'index']);
-            Route::apiResource('users', UserController::class);
 
             Route::apiResource('practitioner-types', PractitionerTypeController::class)
                 ->only(['store', 'update', 'destroy']);

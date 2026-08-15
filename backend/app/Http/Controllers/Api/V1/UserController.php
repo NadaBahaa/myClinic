@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\User\ResetUserPasswordRequest;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\UserResource;
+use App\Models\ActivityLog;
 use App\Models\PractitionerType;
 use App\Models\User;
 use App\Services\RolePermissionService;
@@ -55,6 +57,7 @@ class UserController extends Controller
     public function show(string $uuid): JsonResponse
     {
         $user = User::where('uuid', $uuid)->with('practitionerType')->firstOrFail();
+        $this->assertCanManage($user);
 
         return response()->json(new UserResource($user));
     }
@@ -62,14 +65,22 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, string $uuid): JsonResponse
     {
         $user = User::where('uuid', $uuid)->firstOrFail();
+        $this->assertCanManage($user);
 
         $data = [];
 
         if ($request->has('name'))     $data['name']     = $request->name;
         if ($request->has('email'))    $data['email']     = $request->email;
         if ($request->has('password')) $data['password']  = $request->password;
-        if ($request->has('role'))     $data['role']      = $request->role;
         if ($request->has('isActive')) $data['is_active'] = $request->boolean('isActive');
+
+        if ($request->has('role')) {
+            $newRole = $request->role;
+            if ($newRole === 'superadmin' && $request->user()->role !== 'superadmin') {
+                return response()->json(['message' => 'Only a super admin can assign the superadmin role'], 403);
+            }
+            $data['role'] = $newRole;
+        }
 
         if ($request->has('practitionerTypeId')) {
             $pt = PractitionerType::where('uuid', $request->practitionerTypeId)->first();
@@ -80,28 +91,84 @@ class UserController extends Controller
             $data = array_merge($data, RolePermissionService::toDatabaseColumns($request->permissions));
         }
 
+        $passwordChanged = array_key_exists('password', $data);
         $user->update($data);
+
+        if ($passwordChanged) {
+            $user->tokens()->delete();
+            ActivityLog::log(
+                $request->user()->id,
+                'password_reset',
+                'user',
+                $user->uuid,
+                null,
+                ['by' => $request->user()->email]
+            );
+        }
+
         $user->load('practitionerType');
 
         return response()->json(new UserResource($user));
     }
 
+    /**
+     * Admin / superadmin: set a new password for any manageable user.
+     */
+    public function resetPassword(ResetUserPasswordRequest $request, string $uuid): JsonResponse
+    {
+        $user = User::where('uuid', $uuid)->firstOrFail();
+        $this->assertCanManage($user);
+
+        $user->update(['password' => $request->password]);
+        $user->tokens()->delete();
+
+        ActivityLog::log(
+            $request->user()->id,
+            'password_reset',
+            'user',
+            $user->uuid,
+            null,
+            ['by' => $request->user()->email]
+        );
+
+        return response()->json([
+            'message' => 'Password updated successfully',
+            'user'    => new UserResource($user->load('practitionerType')),
+        ]);
+    }
+
     public function destroy(string $uuid): JsonResponse
     {
         $user = User::where('uuid', $uuid)->firstOrFail();
+        $this->assertCanManage($user);
 
-        // Prevent self-deletion
         if ($user->id === request()->user()->id) {
             return response()->json(['message' => 'Cannot delete your own account'], 422);
-        }
-        // Prevent deleting another super admin (superadmin only can do that if we allow)
-        if ($user->role === 'superadmin' && request()->user()->role !== 'superadmin') {
-            return response()->json(['message' => 'Cannot delete a super admin'], 422);
         }
 
         $user->tokens()->delete();
         $user->delete();
 
         return response()->json(['message' => 'User deleted']);
+    }
+
+    private function assertCanManage(User $target): void
+    {
+        $actor = request()->user();
+        if (! $actor) {
+            abort(401);
+        }
+
+        if ($actor->role === 'superadmin') {
+            return;
+        }
+
+        if ($actor->role !== 'admin') {
+            abort(403, 'Forbidden');
+        }
+
+        if ($target->role === 'superadmin') {
+            abort(403, 'Admins cannot manage super admin accounts');
+        }
     }
 }

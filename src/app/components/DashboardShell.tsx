@@ -60,8 +60,11 @@ export default function DashboardShell({
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-gray-50">
-      {/* Mobile top bar */}
-      <div className="md:hidden sticky top-0 z-30 flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200">
+      {/*
+        Top bar must stay above the drawer overlay.
+        Overlay starts at top-14 so it does not cover this bar.
+      */}
+      <div className="md:hidden sticky top-0 z-50 flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200">
         <button
           type="button"
           aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
@@ -83,9 +86,9 @@ export default function DashboardShell({
         {asideInner}
       </aside>
 
-      {/* Mobile drawer + backdrop */}
+      {/* Mobile drawer + backdrop — below top bar (z-50 / top-14) */}
       <div
-        className={`md:hidden fixed inset-0 z-40 ${
+        className={`md:hidden fixed inset-x-0 bottom-0 top-14 z-40 ${
           mobileOpen ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
         aria-hidden={!mobileOpen}
@@ -107,17 +110,6 @@ export default function DashboardShell({
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 flex-shrink-0">
-            <span className="text-sm font-medium text-gray-900">Menu</span>
-            <button
-              type="button"
-              aria-label="Close menu"
-              onClick={() => onMobileOpenChange(false)}
-              className="p-2 rounded-lg hover:bg-gray-100 text-gray-600"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
           {asideInner}
         </aside>
       </div>

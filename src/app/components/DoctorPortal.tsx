@@ -213,8 +213,8 @@ export default function DoctorPortal() {
 
   return (
     <div className="min-h-screen flex flex-col" data-testid="doctor-portal">
-      {/* Mobile top bar */}
-      <div className="md:hidden sticky top-0 z-30 flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200">
+      {/* Mobile top bar — above drawer overlay so controls stay tappable */}
+      <div className="md:hidden sticky top-0 z-50 flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200">
         <button
           type="button"
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
@@ -258,9 +258,9 @@ export default function DoctorPortal() {
         </div>
       </header>
 
-      {/* Mobile drawer */}
+      {/* Mobile drawer (starts below top bar) */}
       <div
-        className={`md:hidden fixed inset-0 z-40 ${mobileOpen ? "pointer-events-auto" : "pointer-events-none"}`}
+        className={`md:hidden fixed inset-x-0 bottom-0 top-16 z-40 ${mobileOpen ? "pointer-events-auto" : "pointer-events-none"}`}
         aria-hidden={!mobileOpen}
       >
         <button

@@ -14,12 +14,12 @@ class UpdateUserRequest extends FormRequest
 
     public function rules(): array
     {
-        $userId = $this->route('user');
+        $userUuid = $this->route('user') ?? $this->route('uuid');
 
         return [
             'name'                       => 'sometimes|string|max:150',
-            'email'                      => "sometimes|email|max:191|unique:users,email,{$userId},uuid",
-            'password'                   => ['sometimes', Password::min(6)->max(128)],
+            'email'                      => "sometimes|email|max:191|unique:users,email,{$userUuid},uuid",
+            'password'                   => ['sometimes', 'nullable', Password::min(6)->max(128)],
             'role'                       => 'sometimes|in:superadmin,admin,doctor,assistant,accountant',
             'isActive'                     => 'sometimes|boolean',
             'practitionerTypeId'         => 'nullable|exists:practitioner_types,uuid',
