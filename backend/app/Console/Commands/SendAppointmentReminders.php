@@ -8,13 +8,12 @@ use App\Models\Setting;
 use App\Services\SmsMisrService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 class SendAppointmentReminders extends Command
 {
-    protected $signature = 'reminders:send {--sms : Also send SMS reminders via SMSMisr}';
+    protected $signature = 'reminders:send';
 
-    protected $description = 'Send appointment reminders (email, optional SMS) for appointments 1 to N days ahead.';
+    protected $description = 'Send appointment reminders by SMS for appointments the same day, or 1–2 days ahead.';
 
     public function __construct(private readonly SmsMisrService $smsMisr)
     {
@@ -23,15 +22,12 @@ class SendAppointmentReminders extends Command
 
     public function handle(): int
     {
-        $days = (int) Setting::get('reminder_days_before', 1);
-        $days = $days < 1 ? 1 : ($days > 14 ? 14 : $days);
-        $dateFrom = now()->addDay()->toDateString();
-        $dateTo   = now()->addDays($days)->toDateString();
+        [$dateFrom, $dateTo] = Setting::reminderDateRange();
 
         $appointments = Appointment::with(['patient', 'doctor', 'services'])
             ->whereBetween('date', [$dateFrom, $dateTo])
             ->where('status', 'scheduled')
-            ->whereDoesntHave('notifications', fn ($q) => $q->where('type', 'reminder'))
+            ->whereDoesntHave('notifications', fn ($q) => $q->where('type', 'reminder')->where('status', 'sent'))
             ->get();
 
         $sent = 0;
@@ -40,28 +36,35 @@ class SendAppointmentReminders extends Command
         foreach ($appointments as $appointment) {
             $patient = $appointment->patient;
             $doctor  = $appointment->doctor;
-            $servicesText = $appointment->services->pluck('name')->implode(', ');
-            $body = "Appointment reminder\n\n"
-                . "Patient: {$patient->name}\n"
-                . "Date: {$appointment->date->toDateString()} at {$appointment->start_time}\n"
-                . "Doctor: {$doctor->name}\n"
-                . "Services: {$servicesText}\n"
-                . ($appointment->notes ? "Notes: {$appointment->notes}\n" : '')
-                . "\nPlease confirm or reschedule if needed.";
+            $time = substr((string) $appointment->start_time, 0, 5);
+            $clinicName = Setting::get('clinic_name', 'Derma Cure Clinic');
+            $smsBody = "Hi {$patient->name}, your appointment at {$clinicName} is on {$appointment->date->toDateString()} at {$time} with {$doctor->name}.";
 
-            $emailStatus = 'sent';
+            $smsStatus = 'sent';
             try {
-                if (! empty($patient->email)) {
-                    Mail::raw($body, function ($message) use ($patient, $appointment) {
-                        $message->to($patient->email)
-                            ->subject('Appointment reminder: ' . $appointment->date->toDateString() . ' at ' . $appointment->start_time);
-                    });
+                if (empty($patient->phone)) {
+                    $smsStatus = 'failed';
+                    Log::error('Reminder SMS skipped: patient has no phone', ['patient' => $patient->id]);
+                } elseif (! $this->smsMisr->isConfigured()) {
+                    $smsStatus = 'failed';
+                    Log::error('SMSMisr is not configured; SMS reminder skipped', [
+                        'patient' => $patient->id,
+                        'reason'  => $this->smsMisr->configurationError(),
+                    ]);
                 } else {
-                    $emailStatus = 'failed';
+                    $result = $this->smsMisr->send($smsBody, $patient->phone);
+                    if (! $result['ok']) {
+                        $smsStatus = 'failed';
+                        Log::error('SMSMisr returned failure', [
+                            'patient' => $patient->id,
+                            'code'    => $result['code'],
+                            'message' => $result['message'],
+                        ]);
+                    }
                 }
             } catch (\Throwable $e) {
-                $emailStatus = 'failed';
-                Log::warning('Reminder email send failed', ['patient' => $patient->id, 'error' => $e->getMessage()]);
+                $smsStatus = 'failed';
+                Log::error('Reminder SMS send failed', ['patient' => $patient->id, 'error' => $e->getMessage()]);
             }
 
             NotificationRecord::create([
@@ -70,51 +73,14 @@ class SendAppointmentReminders extends Command
                 'type'           => 'reminder',
                 'sent_at'        => now(),
                 'sent_by'        => 'Scheduled job',
-                'method'         => 'email',
-                'status'         => $emailStatus,
+                'method'         => 'sms',
+                'status'         => $smsStatus,
+                'message'        => $smsBody,
             ]);
-            if ($emailStatus === 'sent') {
+            if ($smsStatus === 'sent') {
                 $sent++;
             } else {
                 $failed++;
-            }
-
-            if ($this->option('sms') && ! empty($patient->phone)) {
-                $smsStatus = 'sent';
-                try {
-                    if (! $this->smsMisr->isConfigured()) {
-                        $smsStatus = 'failed';
-                        Log::warning('SMSMisr is not configured; SMS reminder skipped', ['patient' => $patient->id]);
-                    } else {
-                        $result = $this->smsMisr->send($body, $patient->phone);
-                        if (! $result['ok']) {
-                            $smsStatus = 'failed';
-                            Log::warning('SMSMisr returned failure', [
-                                'patient' => $patient->id,
-                                'code'    => $result['code'],
-                                'message' => $result['message'],
-                            ]);
-                        }
-                    }
-                } catch (\Throwable $e) {
-                    $smsStatus = 'failed';
-                    Log::warning('Reminder SMS send failed', ['patient' => $patient->id, 'error' => $e->getMessage()]);
-                }
-
-                NotificationRecord::create([
-                    'patient_id'     => $patient->id,
-                    'appointment_id' => $appointment->id,
-                    'type'           => 'reminder',
-                    'sent_at'        => now(),
-                    'sent_by'        => 'Scheduled job',
-                    'method'         => 'sms',
-                    'status'         => $smsStatus,
-                ]);
-                if ($smsStatus === 'sent') {
-                    $sent++;
-                } else {
-                    $failed++;
-                }
             }
         }
 

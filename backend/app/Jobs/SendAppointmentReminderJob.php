@@ -43,9 +43,8 @@ class SendAppointmentReminderJob implements ShouldQueue
             if ($this->method === 'email' && ! empty($patient->email)) {
                 Mail::send([], [], function ($message) use ($patient, $appointment) {
                     $message->to($patient->email)
-                        ->subject('Appointment Reminder: '.$appointment->date->toDateString().' at '.$appointment->start_time)
-                        ->setBody($this->htmlBody, 'text/html')
-                        ->addPart($this->body, 'text/plain');
+                        ->subject('Appointment Reminder: '.$appointment->date->toDateString().' at '.$appointment->start_time);
+                    $message->getSymfonyMessage()->html($this->htmlBody)->text($this->body);
                 });
             } elseif ($this->method === 'sms' && ! empty($patient->phone)) {
                 if (! $smsMisr->isConfigured()) {
@@ -65,7 +64,7 @@ class SendAppointmentReminderJob implements ShouldQueue
             }
         } catch (\Throwable $e) {
             $status = 'failed';
-            Log::warning('Queued reminder send failed', [
+            Log::error('Queued reminder send failed', [
                 'method'    => $this->method,
                 'patient'   => $patient->id,
                 'error'     => $e->getMessage(),

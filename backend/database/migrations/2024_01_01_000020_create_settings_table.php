@@ -15,8 +15,8 @@ return new class extends Migration
             $table->text('value')->nullable();
             $table->timestamps();
         });
-        // Default: remind days before appointment (e.g. 1 = day before)
-        DB::table('settings')->insert(['key' => 'reminder_days_before', 'value' => '1', 'created_at' => now(), 'updated_at' => now()]);
+        // 0 = same day, 1 = one day before, 2 = same day through two days before
+        DB::table('settings')->insert(['key' => 'reminder_days_before', 'value' => '2', 'created_at' => now(), 'updated_at' => now()]);
     }
 
     public function down(): void

@@ -142,16 +142,12 @@ class NotificationRecordController extends Controller
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        $days = (int) Setting::get('reminder_days_before', 1);
-        $days = $days < 1 ? 1 : ($days > 14 ? 14 : $days);
-
-        $dateFrom = now()->addDay()->toDateString();
-        $dateTo   = now()->addDays($days)->toDateString();
+        [$dateFrom, $dateTo] = Setting::reminderDateRange();
 
         $appointments = Appointment::with(['patient', 'doctor', 'services'])
             ->whereBetween('date', [$dateFrom, $dateTo])
             ->where('status', 'scheduled')
-            ->whereDoesntHave('notifications', fn ($q) => $q->where('type', 'reminder'));
+            ->whereDoesntHave('notifications', fn ($q) => $q->where('type', 'reminder')->where('status', 'sent'));
         $this->applyRoleScopeToReminderQuery($appointments, request());
         $appointments = $appointments
             ->orderBy('date')
@@ -177,15 +173,12 @@ class NotificationRecordController extends Controller
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        $days = (int) Setting::get('reminder_days_before', 1);
-        $days = $days < 1 ? 1 : ($days > 14 ? 14 : $days);
-        $dateFrom = now()->addDay()->toDateString();
-        $dateTo   = now()->addDays($days)->toDateString();
+        [$dateFrom, $dateTo] = Setting::reminderDateRange();
 
         $query = Appointment::with(['patient', 'doctor', 'services'])
             ->whereBetween('date', [$dateFrom, $dateTo])
             ->where('status', 'scheduled')
-            ->whereDoesntHave('notifications', fn ($q) => $q->where('type', 'reminder'));
+            ->whereDoesntHave('notifications', fn ($q) => $q->where('type', 'reminder')->where('status', 'sent'));
         $this->applyRoleScopeToReminderQuery($query, $request);
 
         if ($request->has('appointmentIds') && is_array($request->appointmentIds)) {
@@ -204,8 +197,8 @@ class NotificationRecordController extends Controller
             $doctor  = $appointment->doctor;
             $servicesText = $appointment->services->pluck('name')->implode(', ');
 
-            $clinicName = Setting::get('clinic_name', 'Beauty Clinic');
-            $body = "Dear {$patient->name},\n\n"
+            $clinicName = Setting::get('clinic_name', 'Derma Cure Clinic');
+            $body = "Hi {$patient->name},\n\n"
                 . "This is a reminder for your upcoming appointment at {$clinicName}.\n\n"
                 . "Date: {$appointment->date->toDateString()}\n"
                 . "Time: {$appointment->start_time}\n"
@@ -231,10 +224,10 @@ class NotificationRecordController extends Controller
                 <p>Thank you,<br><strong>{$clinicName}</strong></p>
                 </div>";
 
-            $methods = ['email'];
-            if ($request->boolean('alsoSms') && ! empty($patient->phone)) {
-                $methods[] = 'sms';
-            }
+            $time = substr((string) $appointment->start_time, 0, 5);
+            $smsBody = "Hi {$patient->name}, your appointment at {$clinicName} is on {$appointment->date->toDateString()} at {$time} with {$doctor->name}.";
+
+            $methods = ['sms'];
             if ($request->boolean('alsoWhatsApp') && ! empty($patient->phone)) {
                 $methods[] = 'whatsapp';
             }
@@ -244,7 +237,7 @@ class NotificationRecordController extends Controller
                     SendAppointmentReminderJob::dispatch(
                         $appointment->id,
                         $method,
-                        $body,
+                        $method === 'sms' ? $smsBody : $body,
                         $htmlBody,
                         $senderName
                     );
@@ -258,19 +251,24 @@ class NotificationRecordController extends Controller
                     if ($method === 'email' && ! empty($patient->email)) {
                         Mail::send([], [], function ($message) use ($patient, $appointment, $htmlBody, $body) {
                             $message->to($patient->email)
-                                ->subject('Appointment Reminder: ' . $appointment->date->toDateString() . ' at ' . $appointment->start_time)
-                                ->setBody($htmlBody, 'text/html')
-                                ->addPart($body, 'text/plain');
+                                ->subject('Appointment Reminder: ' . $appointment->date->toDateString() . ' at ' . $appointment->start_time);
+                            $message->getSymfonyMessage()->html($htmlBody)->text($body);
                         });
-                    } elseif ($method === 'sms' && ! empty($patient->phone)) {
-                        if (! $this->smsMisr->isConfigured()) {
+                    } elseif ($method === 'sms') {
+                        if (empty($patient->phone)) {
                             $status = 'failed';
-                            Log::warning('SMSMisr not configured; SMS skipped', ['patient_id' => $patient->id]);
+                            Log::error('Reminder SMS skipped: patient has no phone', ['patient_id' => $patient->id]);
+                        } elseif (! $this->smsMisr->isConfigured()) {
+                            $status = 'failed';
+                            Log::error('SMSMisr not configured; SMS skipped', [
+                                'patient_id' => $patient->id,
+                                'reason'     => $this->smsMisr->configurationError(),
+                            ]);
                         } else {
-                            $result = $this->smsMisr->send($body, $patient->phone);
+                            $result = $this->smsMisr->send($smsBody, $patient->phone);
                             if (! $result['ok']) {
                                 $status = 'failed';
-                                Log::warning('SMSMisr failure', [
+                                Log::error('SMSMisr failure', [
                                     'patient_id' => $patient->id,
                                     'code'       => $result['code'],
                                     'message'    => $result['message'],
@@ -285,7 +283,7 @@ class NotificationRecordController extends Controller
                     }
                 } catch (\Throwable $e) {
                     $status = 'failed';
-                    Log::warning('Reminder send failed', ['method' => $method, 'patient' => $patient->id, 'error' => $e->getMessage()]);
+                    Log::error('Reminder send failed', ['method' => $method, 'patient' => $patient->id, 'error' => $e->getMessage()]);
                 }
 
                 if ($status === 'sent') {
@@ -302,7 +300,7 @@ class NotificationRecordController extends Controller
                     'sent_by'        => $senderName,
                     'method'         => $method,
                     'status'         => $status,
-                    'message'        => $body,
+                    'message'        => $method === 'sms' ? $smsBody : $body,
                 ]);
             }
         }

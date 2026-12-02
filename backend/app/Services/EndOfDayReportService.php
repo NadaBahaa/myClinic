@@ -50,7 +50,7 @@ class EndOfDayReportService
 
         return [
             'date'     => $date,
-            'clinic'   => (string) Setting::get('clinic_name', 'Beauty Clinic'),
+            'clinic'   => (string) Setting::get('clinic_name', 'Derma Cure Clinic'),
             'currency' => (string) Setting::get('currency', 'EGP'),
             'summary'  => [
                 'appointments_count'      => $appointments->count(),

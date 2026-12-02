@@ -46,7 +46,7 @@ return new class extends Migration
         );
         DB::table('settings')->updateOrInsert(
             ['key' => 'clinic_name'],
-            ['value' => 'Beauty Clinic', 'created_at' => now(), 'updated_at' => now()]
+            ['value' => 'Derma Cure Clinic', 'created_at' => now(), 'updated_at' => now()]
         );
     }
 

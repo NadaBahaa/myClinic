@@ -8,6 +8,7 @@ import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
 import type { SystemUser, UserPermissions } from './components/UserDetailModal';
 import { ClinicConfigProvider } from '../lib/i18n/LocaleContext';
+import { PractitionerTypeProvider } from './contexts/PractitionerTypeContext';
 import { authService } from '../lib/services/authService';
 import { useAuthStore } from '../lib/stores/authStore';
 import { dispatchAuthSessionChanged, getToken } from '../lib/api';

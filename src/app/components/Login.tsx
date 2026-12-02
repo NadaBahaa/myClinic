@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sparkles, ArrowLeft, AlertCircle } from 'lucide-react';
 import LanguageSwitcher from './LanguageSwitcher';
+import { useAuth } from '../App';
 
 interface LoginProps {
   onBack: () => void;

@@ -8,6 +8,7 @@ import {
   LineChart, Line, ResponsiveContainer, PieChart as RPieChart, Pie, Cell,
 } from 'recharts';
 import { useAuth } from '../App';
+import DashboardShell from './DashboardShell';
 import { useRoleNavigation } from '../../lib/navigation/useRoleNavigation';
 import { reportsService, type ReportSession, type FinancialReportResponse, type EndOfDayReport } from '../../lib/services/reportsService';
 import { patientFileService } from '../../lib/services/patientFileService';

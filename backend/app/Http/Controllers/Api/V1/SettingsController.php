@@ -13,8 +13,7 @@ class SettingsController extends Controller
 
     public function index(): JsonResponse
     {
-        $reminderDays = (int) Setting::get('reminder_days_before', 1);
-        $reminderDays = $reminderDays < 1 ? 1 : ($reminderDays > 14 ? 14 : $reminderDays);
+        $reminderDays = Setting::reminderDaysBefore();
         $currency = strtoupper((string) Setting::get('currency', 'EGP'));
         if (! in_array($currency, self::CURRENCIES, true)) {
             $currency = 'EGP';
@@ -25,7 +24,7 @@ class SettingsController extends Controller
             'currency'           => $currency,
             'currencies'         => self::CURRENCIES,
             'eodReportEmails'    => (string) Setting::get('eod_report_emails', ''),
-            'clinicName'         => (string) Setting::get('clinic_name', 'Beauty Clinic'),
+            'clinicName'         => (string) Setting::get('clinic_name', 'Derma Cure Clinic'),
             'lowStockThreshold'  => max(0, min(10000, (int) Setting::get('low_stock_threshold', 5))),
             'mailFromAddress'    => (string) config('mail.from.address'),
             'mailFromName'       => (string) config('mail.from.name'),
@@ -35,8 +34,7 @@ class SettingsController extends Controller
     public function update(Request $request): JsonResponse
     {
         if ($request->has('reminderDaysBefore')) {
-            $days = (int) $request->reminderDaysBefore;
-            $days = $days < 1 ? 1 : ($days > 14 ? 14 : $days);
+            $days = Setting::normalizeReminderDays((int) $request->reminderDaysBefore);
             Setting::set('reminder_days_before', (string) $days);
         }
 
@@ -63,7 +61,7 @@ class SettingsController extends Controller
         }
 
         if ($request->has('clinicName')) {
-            Setting::set('clinic_name', trim((string) $request->clinicName) ?: 'Beauty Clinic');
+            Setting::set('clinic_name', trim((string) $request->clinicName) ?: 'Derma Cure Clinic');
         }
 
         if ($request->has('lowStockThreshold')) {

@@ -9,7 +9,7 @@ import { useAuth } from '../App';
 export default function SettingsView() {
   const { user } = useAuth();
   const { t, refreshSettings } = useClinicConfig();
-  const [reminderDays, setReminderDays] = useState(1);
+  const [reminderDays, setReminderDays] = useState(2);
   const [currency, setCurrency] = useState('EGP');
   const [currencies, setCurrencies] = useState<string[]>(['EGP', 'USD', 'EUR', 'SAR', 'AED', 'GBP']);
   const [eodEmails, setEodEmails] = useState('');
@@ -125,17 +125,17 @@ export default function SettingsView() {
       {isAdmin && (
       <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6 max-w-md">
         <h3 className="text-lg font-medium text-gray-900 mb-2">Appointment reminders</h3>
-        <p className="text-sm text-gray-600 mb-4">How many days before an appointment to send reminder (email; SMS/WhatsApp can be enabled when drivers are configured). Reminders are also sent automatically daily at 09:00 via the scheduler (<code className="text-xs bg-gray-100 px-1">php artisan reminders:send</code>).</p>
+        <p className="text-sm text-gray-600 mb-4">Remind on the same day, 1 day before, or 2 days before. The window runs from today through the lead time you pick, and each appointment is reminded once. Email is sent automatically every day at 09:00 (<code className="text-xs bg-gray-100 px-1">php artisan reminders:send</code>).</p>
         <div className="flex items-center gap-3">
-          <input
-            type="number"
-            min={1}
-            max={14}
+          <select
             value={reminderDays}
-            onChange={(e) => setReminderDays(Number(e.target.value) || 1)}
-            className="border border-gray-300 rounded-lg px-3 py-2 w-20"
-          />
-          <span className="text-sm text-gray-600">day(s) before</span>
+            onChange={(e) => setReminderDays(Number(e.target.value))}
+            className="border border-gray-300 rounded-lg px-3 py-2"
+          >
+            <option value={0}>Same day</option>
+            <option value={1}>1 day before</option>
+            <option value={2}>1 to 2 days before or same day</option>
+          </select>
         </div>
       </div>
       )}

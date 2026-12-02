@@ -20,10 +20,22 @@ interface NotificationPanelProps {
   onClose: () => void;
 }
 
+function reminderWindowLabel(days: number): string {
+  if (days <= 0) return 'Remind on the same day';
+  if (days === 1) return 'Remind the same day or 1 day before';
+  return 'Remind 1 to 2 days before or same day';
+}
+
+function reminderEmptyLabel(days: number): string {
+  if (days <= 0) return 'Same-day appointments are already reminded, or none are scheduled.';
+  if (days === 1) return 'Appointments today or tomorrow are already reminded, or none are scheduled.';
+  return 'Appointments today through 2 days ahead are already reminded, or none are scheduled.';
+}
+
 export default function NotificationPanel({ onClose }: NotificationPanelProps) {
   const [pending, setPending] = useState<PendingReminder[]>([]);
   const [sentList, setSentList] = useState<any[]>([]);
-  const [reminderDays, setReminderDays] = useState(1);
+  const [reminderDays, setReminderDays] = useState(2);
   const [activeTab, setActiveTab] = useState<'upcoming' | 'sent'>('upcoming');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -69,7 +81,7 @@ export default function NotificationPanel({ onClose }: NotificationPanelProps) {
             </div>
             <div>
               <h2 className="text-xl text-gray-900">Notifications</h2>
-              <p className="text-sm text-gray-600">Remind {reminderDays} day{reminderDays !== 1 ? 's' : ''} before</p>
+              <p className="text-sm text-gray-600">{reminderWindowLabel(reminderDays)}</p>
             </div>
           </div>
           <button
@@ -128,7 +140,7 @@ export default function NotificationPanel({ onClose }: NotificationPanelProps) {
                 <div className="text-center py-12 text-gray-600">
                   <Bell className="w-12 h-12 mx-auto mb-3 text-gray-400" />
                   <p>No upcoming reminders</p>
-                  <p className="text-sm mt-1">Appointments 1–{reminderDays} day(s) ahead already reminded or none scheduled.</p>
+                  <p className="text-sm mt-1">{reminderEmptyLabel(reminderDays)}</p>
                 </div>
               ) : (
                 pending.map((p) => (
