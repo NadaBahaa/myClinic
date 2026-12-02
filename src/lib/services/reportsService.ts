@@ -48,6 +48,59 @@ export interface FinancialReportResponse {
   top_doctors: FinancialByDoctor[];
 }
 
+export interface EndOfDayReport {
+  date: string;
+  clinic: string;
+  currency: string;
+  summary: {
+    appointments_count: number;
+    unique_patients: number;
+    sessions_count: number;
+    payments_total: number;
+    payments_cash: number;
+    payments_visa: number;
+    payments_other: number;
+    materials_lines: number;
+    materials_qty_used: number;
+    materials_cost: number;
+    low_stock_items: number;
+  };
+  patients: {
+    patientId?: string;
+    patientName: string;
+    patientPhone?: string;
+    sessionsCount: number;
+    totalPaid: number;
+    cashPaid: number;
+    visaPaid: number;
+    sessions: {
+      sessionId: string;
+      serviceName: string;
+      doctorName: string;
+      amount: number;
+      paymentMethod?: string | null;
+      paidAt?: string | null;
+    }[];
+  }[];
+  materialsUsed: {
+    materialId?: string;
+    materialName: string;
+    unit?: string;
+    quantityUsed: number;
+    totalCost: number;
+    stockLeft?: number | null;
+    isLowStock?: boolean;
+  }[];
+  stockSnapshot: {
+    materialId: string;
+    name: string;
+    unit?: string;
+    stockLeft: number | null;
+    quantityUsedToday: number;
+    isLowStock: boolean;
+  }[];
+}
+
 export const reportsService = {
   async getSessions(params?: {
     date_from?: string;
@@ -72,6 +125,13 @@ export const reportsService = {
     if (params?.date_to) search.set('date_to', params.date_to);
     const qs = search.toString();
     return apiFetch<FinancialReportResponse>(`/reports/financial${qs ? `?${qs}` : ''}`);
+  },
+
+  async getEndOfDay(date?: string): Promise<EndOfDayReport> {
+    const search = new URLSearchParams();
+    if (date) search.set('date', date);
+    const qs = search.toString();
+    return apiFetch<EndOfDayReport>(`/reports/end-of-day${qs ? `?${qs}` : ''}`);
   },
 
   async exportSessionsCsv(params?: { date_from?: string; date_to?: string }): Promise<void> {

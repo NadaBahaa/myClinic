@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Models\MaterialOrTool;
+use App\Models\PractitionerType;
+use App\Models\Service;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -11,16 +14,23 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MaterialSpreadsheetService
 {
-    private const HEADERS = ['name', 'type', 'unit_price', 'unit', 'stock_quantity', 'supplier', 'notes'];
+    private const HEADERS = [
+        'name', 'type', 'unit_price', 'unit', 'stock_quantity', 'supplier', 'notes',
+        'practitioner_types', 'services',
+    ];
 
-    public function export(): StreamedResponse
+    public function __construct(private readonly MaterialCatalogService $catalog)
+    {
+    }
+
+    public function export(User $user): StreamedResponse
     {
         $spreadsheet = new Spreadsheet();
         $sheet       = $spreadsheet->getActiveSheet();
         $sheet->fromArray(self::HEADERS, null, 'A1');
 
         $row = 2;
-        foreach (MaterialOrTool::orderBy('name')->get() as $item) {
+        foreach ($this->catalog->visibleQuery($user)->orderBy('name')->get() as $item) {
             $sheet->fromArray([
                 $item->name,
                 $item->type,
@@ -29,6 +39,8 @@ class MaterialSpreadsheetService
                 $item->type === 'material' ? $item->stock_quantity : '',
                 $item->supplier ?? '',
                 $item->notes ?? '',
+                $item->practitionerTypes->pluck('name')->implode(', '),
+                $item->services->pluck('name')->implode(', '),
             ], null, "A{$row}");
             $row++;
         }
@@ -43,7 +55,7 @@ class MaterialSpreadsheetService
     /**
      * @return array{created: int, updated: int, skipped: int, errors: string[]}
      */
-    public function import(UploadedFile $file): array
+    public function import(UploadedFile $file, User $user): array
     {
         $spreadsheet = IOFactory::load($file->getRealPath());
         $rows        = $spreadsheet->getActiveSheet()->toArray(null, true, true, true);
@@ -65,7 +77,6 @@ class MaterialSpreadsheetService
             $name = trim((string) ($row[$columns['name']] ?? ''));
             if ($name === '') {
                 $skipped++;
-
                 continue;
             }
 
@@ -73,31 +84,86 @@ class MaterialSpreadsheetService
             if (! in_array($type, ['material', 'tool'], true)) {
                 $errors[] = "Row {$line}: invalid type \"{$type}\".";
                 $skipped++;
+                continue;
+            }
 
+            $ptNames = $this->splitNames((string) ($row[$columns['practitioner_types']] ?? ''));
+            $serviceNames = $this->splitNames((string) ($row[$columns['services']] ?? ''));
+            if ($user->role === 'doctor') {
+                $own = $user->loadMissing(['doctor.practitionerType', 'practitionerType']);
+                $ownName = $own->doctor?->practitionerType?->name ?? $own->practitionerType?->name;
+                if (! $ownName) {
+                    $errors[] = "Row {$line}: your account has no practitioner type.";
+                    $skipped++;
+                    continue;
+                }
+                $ptNames = [$ownName];
+            }
+            if ($ptNames === [] || $serviceNames === []) {
+                $errors[] = "Row {$line}: practitioner_types and services are required.";
+                $skipped++;
+                continue;
+            }
+
+            $ptUuids = PractitionerType::whereIn('name', $ptNames)->pluck('uuid')->all();
+            $serviceUuids = Service::whereIn('name', $serviceNames)->pluck('uuid')->all();
+            if (count($ptUuids) !== count($ptNames) || count($serviceUuids) !== count($serviceNames)) {
+                $errors[] = "Row {$line}: unknown practitioner type or service name.";
+                $skipped++;
+                continue;
+            }
+            if (! $this->catalog->servicesAllowedForTypes($ptUuids, $serviceUuids)) {
+                $errors[] = "Row {$line}: services are not allowed for the selected practitioner types.";
+                $skipped++;
+                continue;
+            }
+
+            $unitPrice = (float) ($row[$columns['unit_price']] ?? 0);
+            if ($unitPrice < 0) {
+                $errors[] = "Row {$line}: unit_price cannot be negative.";
+                $skipped++;
                 continue;
             }
 
             $data = [
                 'name'           => $name,
                 'type'           => $type,
-                'unit_price'     => (float) ($row[$columns['unit_price']] ?? 0),
+                'unit_price'     => $unitPrice,
                 'unit'           => trim((string) ($row[$columns['unit']] ?? 'ml')) ?: 'ml',
-                'stock_quantity' => $type === 'material' ? (int) ($row[$columns['stock_quantity']] ?? 0) : 0,
+                'stock_quantity' => $type === 'material' ? max(0, (int) ($row[$columns['stock_quantity']] ?? 0)) : null,
                 'supplier'       => trim((string) ($row[$columns['supplier']] ?? '')) ?: null,
                 'notes'          => trim((string) ($row[$columns['notes']] ?? '')) ?: null,
             ];
 
             $existing = MaterialOrTool::where('name', $name)->where('type', $type)->first();
+            if ($existing && ! $this->catalog->userCanAccess($user, $existing)) {
+                $errors[] = "Row {$line}: you cannot update this item.";
+                $skipped++;
+                continue;
+            }
             if ($existing) {
                 $existing->update($data);
+                $this->catalog->syncLinks($existing, $ptUuids, $serviceUuids);
                 $updated++;
             } else {
-                MaterialOrTool::create($data);
+                $item = MaterialOrTool::create($data);
+                $this->catalog->syncLinks($item, $ptUuids, $serviceUuids);
                 $created++;
             }
         }
 
         return compact('created', 'updated', 'skipped', 'errors');
+    }
+
+    /** @return list<string> */
+    private function splitNames(string $raw): array
+    {
+        return collect(preg_split('/[,;]+/', $raw) ?: [])
+            ->map(fn ($n) => trim($n))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

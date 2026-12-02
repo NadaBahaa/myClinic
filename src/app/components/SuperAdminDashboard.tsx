@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../App';
 import CalendarView from './CalendarView';
 import DashboardShell from './DashboardShell';
+import LanguageSwitcher from './LanguageSwitcher';
 import { authService } from '../../lib/services/authService';
 import {
   superAdminService,
@@ -313,6 +314,7 @@ export default function SuperAdminDashboard() {
           </div>
           <p className="text-sm text-gray-600">{user.name}</p>
           <p className="text-xs text-gray-500">{user.email}</p>
+          <LanguageSwitcher />
           <span className="inline-block mt-2 px-2 py-1 bg-amber-100 text-amber-800 text-xs rounded-full font-medium">
             Full system control
           </span>

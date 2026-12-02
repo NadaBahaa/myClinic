@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SessionRecordResource;
 use App\Models\SessionRecord;
+use App\Services\EndOfDayReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,21 @@ class ReportsController extends Controller
             $query->whereDate('date', '<=', $dateTo);
         }
         return $query;
+    }
+
+    /**
+     * GET /api/v1/reports/end-of-day?date=YYYY-MM-DD
+     * Patients, payments, materials used, and stock left for one day.
+     */
+    public function endOfDay(Request $request, EndOfDayReportService $reports): JsonResponse
+    {
+        $request->validate([
+            'date' => 'nullable|date_format:Y-m-d',
+        ]);
+
+        $date = $request->query('date') ?: now()->toDateString();
+
+        return response()->json($reports->build($date));
     }
 
     /**

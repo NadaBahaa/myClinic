@@ -9,62 +9,32 @@ import {
   Bell,
   FolderOpen,
   Package,
+  Stethoscope,
   Menu,
   X,
 } from "lucide-react";
 import { useAuth } from "../App";
 import type { Appointment } from "./CalendarView";
+import { toCalendarAppointment } from "./CalendarView";
 import DailyCalendar from "./DailyCalendar";
 import MonthlyCalendar from "./MonthlyCalendar";
 import PatientsOfDayView from "./PatientsOfDayView";
 import PatientsView from "./PatientsView";
 import MaterialsToolsView from "./MaterialsToolsView";
+import ConfirmSessionsView from "./ConfirmSessionsView";
+import StaffAlertsBell from "./StaffAlertsBell";
+import LanguageSwitcher from "./LanguageSwitcher";
 import { appointmentService } from "../../lib/services/appointmentService";
 import { toast } from "sonner";
 import { formatLocalDateYYYYMMDD } from "../../lib/date";
 import { useRoleNavigation, useSyncActiveTab } from "../../lib/navigation/useRoleNavigation";
-
-function toTimeHHMM(t: string): string {
-  if (!t) return "";
-  const parts = String(t).trim().split(":");
-  return parts.length >= 2 ? `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}` : t;
-}
-
-function toCalendarAppointment(api: {
-  id: string;
-  patientId: string;
-  patientName: string;
-  doctorId: string;
-  doctorName: string;
-  services?: string[];
-  date: string;
-  startTime: string;
-  endTime: string;
-  duration: number;
-  status: string;
-  notes?: string;
-}): Appointment {
-  return {
-    id: api.id,
-    patientId: api.patientId,
-    patientName: api.patientName,
-    doctorId: api.doctorId,
-    doctorName: api.doctorName,
-    serviceId: "",
-    serviceName: (api.services || []).join(", ") || "—",
-    date: new Date(api.date),
-    startTime: toTimeHHMM(api.startTime),
-    endTime: toTimeHHMM(api.endTime),
-    duration: api.duration,
-    status: api.status as Appointment["status"],
-    notes: api.notes,
-  };
-}
+import { useClinicConfig } from "../../lib/i18n/LocaleContext";
 
 export default function DoctorPortal() {
   const { user, logout } = useAuth();
+  const { t } = useClinicConfig();
   const { sidebarTabs, isTabVisible } = useRoleNavigation('doctor');
-  const [activeTab, setActiveTab] = useState<"calendar" | "patients-day" | "my-patients" | "materials-tools">("calendar");
+  const [activeTab, setActiveTab] = useState<"calendar" | "patients-day" | "confirm-sessions" | "my-patients" | "materials-tools">("calendar");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [view, setView] = useState<"daily" | "monthly">("daily");
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -227,6 +197,9 @@ export default function DoctorPortal() {
           <p className="text-base font-medium text-gray-900 truncate">Doctor Portal</p>
           <p className="text-xs text-gray-600 truncate">{user?.name}</p>
         </div>
+        <div className="scale-90">
+          <StaffAlertsBell />
+        </div>
         <button
           type="button"
           onClick={logout}
@@ -244,17 +217,21 @@ export default function DoctorPortal() {
             <h1 className="text-xl text-gray-900">
               Doctor Portal
             </h1>
+            <LanguageSwitcher compact />
             <p className="text-sm text-gray-600">
               {user?.name}
             </p>
           </div>
-          <button
-            onClick={logout}
-            className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
-          >
-            <LogOut className="w-5 h-5" />
-            <span>Logout</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <StaffAlertsBell />
+            <button
+              onClick={logout}
+              className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+            >
+              <LogOut className="w-5 h-5" />
+              <span>Logout</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -285,6 +262,7 @@ export default function DoctorPortal() {
               const icons: Record<string, typeof Calendar> = {
                 calendar: Calendar,
                 "patients-day": Bell,
+                "confirm-sessions": Stethoscope,
                 "my-patients": FolderOpen,
                 "materials-tools": Package,
               };
@@ -304,7 +282,7 @@ export default function DoctorPortal() {
                   }`}
                 >
                   <Icon className="w-5 h-5" />
-                  {tab.label}
+                  {t(`nav.${tab.id}`, tab.label)}
                 </button>
               );
             })}
@@ -330,6 +308,7 @@ export default function DoctorPortal() {
               const icons: Record<string, typeof Calendar> = {
                 calendar: Calendar,
                 'patients-day': Bell,
+                'confirm-sessions': Stethoscope,
                 'my-patients': FolderOpen,
                 'materials-tools': Package,
               };
@@ -345,7 +324,7 @@ export default function DoctorPortal() {
                   }`}
                 >
                   <Icon className="w-5 h-5" />
-                  {tab.label}
+                  {t(`nav.${tab.id}`, tab.label)}
                 </button>
               );
             })}
@@ -359,11 +338,14 @@ export default function DoctorPortal() {
         {isTabVisible('materials-tools') && activeTab === "materials-tools" && <MaterialsToolsView />}
 
         {/* Patients of the Day Tab */}
+        {isTabVisible('confirm-sessions') && activeTab === "confirm-sessions" && <ConfirmSessionsView />}
+
         {isTabVisible('patients-day') && activeTab === "patients-day" && (
           <PatientsOfDayView
             appointments={appointments}
             userRole="doctor"
             currentUserId={user.doctorId ?? ""}
+            onAppointmentsChange={fetchAppointments}
           />
         )}
 

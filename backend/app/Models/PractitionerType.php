@@ -115,6 +115,12 @@ class PractitionerType extends Model
         return $this->belongsToMany(Service::class, 'service_practitioner_type');
     }
 
+    public function materials()
+    {
+        return $this->belongsToMany(MaterialOrTool::class, 'material_practitioner_type', 'practitioner_type_id', 'material_id')
+            ->withTimestamps();
+    }
+
     public function doctors()
     {
         return $this->hasMany(Doctor::class);

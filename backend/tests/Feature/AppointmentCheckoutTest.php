@@ -30,7 +30,10 @@ class AppointmentCheckoutTest extends TestCase
         ]);
         $appointment->services()->attach($service->id, ['service_name' => $service->name]);
 
-        $response = $this->postJson("/api/v1/appointments/{$appointment->uuid}/checkout");
+        $response = $this->postJson("/api/v1/appointments/{$appointment->uuid}/checkout", [
+            'paymentAmount' => 150,
+            'paymentMethod' => 'cash',
+        ]);
 
         $response->assertOk()
             ->assertJsonPath('sessionRecord.servicePrice', 150)
@@ -63,7 +66,10 @@ class AppointmentCheckoutTest extends TestCase
         ]);
         $appointment->services()->attach($service->id, ['service_name' => $service->name]);
 
-        $this->postJson("/api/v1/appointments/{$appointment->uuid}/checkout")
+        $this->postJson("/api/v1/appointments/{$appointment->uuid}/checkout", [
+            'paymentAmount' => 100,
+            'paymentMethod' => 'visa',
+        ])
             ->assertStatus(422);
     }
 
@@ -84,8 +90,14 @@ class AppointmentCheckoutTest extends TestCase
         ]);
         $appointment->services()->attach($service->id, ['service_name' => $service->name]);
 
-        $this->postJson("/api/v1/appointments/{$appointment->uuid}/checkout")->assertOk();
-        $this->postJson("/api/v1/appointments/{$appointment->uuid}/checkout")->assertStatus(422);
+        $this->postJson("/api/v1/appointments/{$appointment->uuid}/checkout", [
+            'paymentAmount' => 100,
+            'paymentMethod' => 'cash',
+        ])->assertOk();
+        $this->postJson("/api/v1/appointments/{$appointment->uuid}/checkout", [
+            'paymentAmount' => 100,
+            'paymentMethod' => 'cash',
+        ])->assertStatus(422);
     }
 
     public function test_assistant_can_update_and_cancel_appointment(): void

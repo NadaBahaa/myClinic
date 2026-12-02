@@ -6,6 +6,8 @@ import PatientFileView from './PatientFileView';
 import { appointmentService } from '../../lib/services/appointmentService';
 import { doctorService } from '../../lib/services/doctorService';
 import { patientService } from '../../lib/services/patientService';
+import SpreadsheetExchangeBar from './SpreadsheetExchangeBar';
+import { useAuth } from '../App';
 
 interface PatientsViewProps {
   isDoctorView?: boolean;
@@ -14,6 +16,7 @@ interface PatientsViewProps {
 }
 
 export default function PatientsView({ isDoctorView = false, doctorId = '', doctorName = '' }: PatientsViewProps) {
+  const { user } = useAuth();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [patientsLoading, setPatientsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -154,13 +157,23 @@ export default function PatientsView({ isDoctorView = false, doctorId = '', doct
           </p>
         </div>
         {!isDoctorView && (
-          <button
+          <div className="flex flex-wrap items-center gap-2">
+            <SpreadsheetExchangeBar
+              entity="patients"
+              canImport={user?.role === 'admin' || user?.role === 'assistant' || user?.role === 'superadmin'}
+              onImported={() => {
+                setPatientsLoading(true);
+                patientService.getAll().then(setPatients).finally(() => setPatientsLoading(false));
+              }}
+            />
+            <button
             onClick={handleAddPatient}
             className="flex items-center gap-2 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition-colors"
           >
             <Plus className="w-5 h-5" />
             Add Patient
-          </button>
+            </button>
+          </div>
         )}
       </div>
 

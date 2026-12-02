@@ -24,6 +24,7 @@ export interface ResolvedNavTab extends NavTabDefinition {
 export const ROLE_NAV_DEFINITIONS: Record<DashboardRole, NavTabDefinition[]> = {
   admin: [
     { id: 'calendar', label: 'Calendar', moduleKey: 'calendar', permissionKey: 'showCalendar' },
+    { id: 'patients-day', label: 'Patients of the Day', moduleKey: 'patients', permissionKey: 'showPatients' },
     { id: 'patients', label: 'Patients', moduleKey: 'patients', permissionKey: 'showPatients' },
     { id: 'doctors', label: 'Doctors', moduleKey: 'doctors', permissionKey: 'showDoctors' },
     { id: 'services', label: 'Services', moduleKey: 'services', permissionKey: 'showServices' },
@@ -39,6 +40,7 @@ export const ROLE_NAV_DEFINITIONS: Record<DashboardRole, NavTabDefinition[]> = {
   doctor: [
     { id: 'calendar', label: 'My Schedule', moduleKey: 'calendar', permissionKey: 'showCalendar' },
     { id: 'patients-day', label: 'Patients of the Day', moduleKey: 'patients', permissionKey: 'showPatients' },
+    { id: 'confirm-sessions', label: 'Confirm sessions', moduleKey: 'patients', permissionKey: 'showPatients' },
     { id: 'my-patients', label: 'My Patients', moduleKey: 'patients', permissionKey: 'showPatients' },
     { id: 'materials-tools', label: 'Materials & Tools', moduleKey: 'materials_tools', permissionKey: 'showMaterialsTools' },
   ],

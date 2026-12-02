@@ -117,9 +117,15 @@ class ServiceController extends Controller
             if (! $materialUuid) {
                 continue;
             }
-            $material = MaterialOrTool::where('uuid', $materialUuid)->first();
+            $material = MaterialOrTool::where('uuid', $materialUuid)->with('practitionerTypes')->first();
             if (! $material) {
                 continue;
+            }
+            $service->loadMissing('practitionerTypes');
+            $servicePtIds = $service->practitionerTypes->pluck('id');
+            $materialPtIds = $material->practitionerTypes->pluck('id');
+            if ($servicePtIds->isNotEmpty() && $materialPtIds->intersect($servicePtIds)->isEmpty()) {
+                abort(422, "{$material->name} is not linked to this service's practitioner types.");
             }
             $qty = isset($row['defaultQuantity']) ? (float) $row['defaultQuantity'] : 1.0;
             $sync[$material->id] = ['default_quantity' => $qty];

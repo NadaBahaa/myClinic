@@ -38,4 +38,10 @@ class MaterialOrTool extends Model
             ->withPivot('default_quantity')
             ->withTimestamps();
     }
+
+    public function practitionerTypes()
+    {
+        return $this->belongsToMany(PractitionerType::class, 'material_practitioner_type', 'material_id', 'practitioner_type_id')
+            ->withTimestamps();
+    }
 }

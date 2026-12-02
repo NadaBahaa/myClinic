@@ -67,5 +67,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'role' => \App\Http\Middleware\CheckRole::class,
         'sanitize' => \App\Http\Middleware\SanitizeInput::class,
+        'locale' => \App\Http\Middleware\SetUserLocale::class,
     ];
 }

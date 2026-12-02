@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Sparkles, ArrowLeft, AlertCircle } from 'lucide-react';
-import { useAuth } from '../App';
+import LanguageSwitcher from './LanguageSwitcher';
 
 interface LoginProps {
   onBack: () => void;
@@ -48,9 +48,12 @@ export default function Login({ onBack, onForgotPassword }: LoginProps) {
             <span className="text-2xl text-gray-900">BeautyClinic</span>
           </div>
 
-          <h2 className="text-2xl text-center mb-8 text-gray-900">
+          <h2 className="text-2xl text-center mb-2 text-gray-900">
             Login to Your Account
           </h2>
+          <div className="flex justify-center mb-6">
+            <LanguageSwitcher compact />
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>

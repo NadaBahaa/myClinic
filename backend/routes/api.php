@@ -17,8 +17,10 @@ use App\Http\Controllers\Api\V1\ReportsController;
 use App\Http\Controllers\Api\V1\ServiceController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\SessionRecordController;
+use App\Http\Controllers\Api\V1\StaffNotificationController;
 use App\Http\Controllers\Api\V1\SuperAdminController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\DataExchangeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -38,12 +40,13 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:5,1');
 
     // ── Authenticated ─────────────────────────────────────────────────────
-    Route::middleware(['auth:sanctum', 'sanitize'])->group(function () {
+    Route::middleware(['auth:sanctum', 'sanitize', 'locale'])->group(function () {
 
         // Auth
         Route::post('/auth/logout',   [AuthController::class, 'logout']);
         Route::get('/auth/me',        [AuthController::class, 'me']);
         Route::put('/auth/password',  [AuthController::class, 'changePassword']);
+        Route::put('/auth/locale',    [AuthController::class, 'updateLocale']);
 
         // System modules & feature flags (read: all; update: superadmin only)
         Route::get('system/modules',       [SuperAdminController::class, 'modules']);
@@ -98,6 +101,15 @@ Route::prefix('v1')->group(function () {
             ->only(['index', 'show']);
 
         // Materials & Tools (CUD: role middleware on controller)
+        Route::get('data-exchange/{entity}/template', [DataExchangeController::class, 'template']);
+        Route::get('data-exchange/{entity}/export', [DataExchangeController::class, 'export']);
+        Route::post('data-exchange/{entity}/import', [DataExchangeController::class, 'import']);
+
+        Route::get('staff-notifications', [StaffNotificationController::class, 'index']);
+        Route::put('staff-notifications/read-all', [StaffNotificationController::class, 'markAllRead']);
+        Route::put('staff-notifications/{uuid}/read', [StaffNotificationController::class, 'markRead']);
+
+        Route::get('sessions/pending-clinical', [SessionRecordController::class, 'pendingClinical']);
         Route::get('materials-tools/export/spreadsheet', [MaterialOrToolController::class, 'exportSpreadsheet']);
         Route::post('materials-tools/import/spreadsheet', [MaterialOrToolController::class, 'importSpreadsheet']);
         Route::apiResource('materials-tools', MaterialOrToolController::class);
@@ -128,6 +140,7 @@ Route::prefix('v1')->group(function () {
             // Sessions
             Route::apiResource('sessions', SessionRecordController::class)
                 ->parameters(['sessions' => 'sessionUuid']);
+            Route::post('sessions/{sessionUuid}/clinical-confirm', [SessionRecordController::class, 'confirmClinical']);
 
             // Photos (upload via multipart form)
             Route::get('attachments', [PatientFileAttachmentController::class, 'index'])->middleware('throttle:file-download');
@@ -145,6 +158,7 @@ Route::prefix('v1')->group(function () {
 
         // Reports (admin + accountant) — rate-limited exports and heavy queries
         Route::middleware(['role:admin,accountant', 'throttle:reports'])->group(function () {
+            Route::get('reports/end-of-day',        [ReportsController::class, 'endOfDay']);
             Route::get('reports/sessions',          [ReportsController::class, 'sessions']);
             Route::get('reports/sessions/export',   [ReportsController::class, 'exportSessions']);
             Route::get('reports/financial',         [ReportsController::class, 'financial']);

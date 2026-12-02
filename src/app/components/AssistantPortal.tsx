@@ -14,6 +14,8 @@ import MaterialsToolsView from './MaterialsToolsView';
 import DashboardShell from './DashboardShell';
 import { appointmentService } from '../../lib/services/appointmentService';
 import { formatLocalDateYYYYMMDD } from '../../lib/date';
+import LanguageSwitcher from './LanguageSwitcher';
+import { useClinicConfig } from '../../lib/i18n/LocaleContext';
 import { useRoleNavigation, useSyncActiveTab } from '../../lib/navigation/useRoleNavigation';
 
 type Tab = 'calendar' | 'patients' | 'doctors' | 'services' | 'coupons' | 'patients-day' | 'materials-tools';
@@ -34,6 +36,7 @@ export default function AssistantPortal() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const { user, logout } = useAuth();
+  const { t } = useClinicConfig();
   const { sidebarTabs, footerTabs, isTabVisible } = useRoleNavigation('assistant');
 
   useSyncActiveTab(activeTab, setActiveTab, sidebarTabs);
@@ -79,6 +82,7 @@ export default function AssistantPortal() {
           </div>
           <p className="text-sm text-gray-600">{user.name}</p>
           <p className="text-xs text-gray-500">{user.email}</p>
+          <LanguageSwitcher />
           <div className="mt-2">
             <span className="inline-block px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">
               Assistant
@@ -104,7 +108,7 @@ export default function AssistantPortal() {
                     }`}
                   >
                     <Icon className="w-5 h-5 flex-shrink-0" />
-                    <span className="text-left truncate">{tab.label}</span>
+                    <span className="text-left truncate">{t(`nav.${tab.id}`, tab.label)}</span>
                   </button>
                 );
               })}

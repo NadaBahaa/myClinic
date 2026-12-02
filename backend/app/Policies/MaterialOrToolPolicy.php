@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\MaterialOrTool;
 use App\Models\User;
 use App\Policies\Concerns\HandlesMedicalRoles;
+use App\Services\MaterialCatalogService;
 
 class MaterialOrToolPolicy
 {
@@ -17,7 +18,7 @@ class MaterialOrToolPolicy
 
     public function view(User $user, MaterialOrTool $materialOrTool): bool
     {
-        return $this->viewAny($user);
+        return $this->viewAny($user) && app(MaterialCatalogService::class)->userCanAccess($user, $materialOrTool);
     }
 
     public function create(User $user): bool
@@ -27,7 +28,7 @@ class MaterialOrToolPolicy
 
     public function update(User $user, MaterialOrTool $materialOrTool): bool
     {
-        return $this->create($user);
+        return $this->create($user) && app(MaterialCatalogService::class)->userCanAccess($user, $materialOrTool);
     }
 
     public function delete(User $user, MaterialOrTool $materialOrTool): bool

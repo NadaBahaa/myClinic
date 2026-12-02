@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MyClinic — Brief for doctors and clinics</title>
+  <style>
+    :root {
+      --ink: #1c1917;
+      --muted: #57534e;
+      --line: #e7e5e4;
+      --rose: #9f1239;
+      --rose-soft: #fff1f2;
+      --paper: #fff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f5f5f4;
+      color: var(--ink);
+      font: 15px/1.55 "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    .sheet {
+      max-width: 860px;
+      margin: 32px auto;
+      background: var(--paper);
+      padding: 48px 52px 40px;
+      box-shadow: 0 8px 30px rgba(28, 25, 23, 0.08);
+    }
+    header {
+      border-bottom: 3px solid var(--rose);
+      padding-bottom: 18px;
+      margin-bottom: 8px;
+    }
+    .brand {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .brand span { color: var(--rose); }
+    .brand small {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+    .kicker {
+      margin: 18px 0 0;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--rose);
+      font-weight: 700;
+    }
+    h1 { font-size: 26px; line-height: 1.25; margin: 8px 0 10px; letter-spacing: -0.02em; }
+    .lead { color: var(--muted); margin: 0 0 22px; font-size: 16px; }
+    h2 {
+      margin: 28px 0 8px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--rose);
+    }
+    h3 { margin: 0 0 4px; font-size: 16px; }
+    p { margin: 0 0 10px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    ul { margin: 8px 0 0; padding-left: 18px; }
+    li { margin: 5px 0; }
+    .pitch {
+      background: var(--rose-soft);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-top: 8px;
+    }
+    .pitch p { margin: 0; }
+    .note {
+      margin-top: 22px;
+      background: #fafaf9;
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .ar { direction: rtl; text-align: right; font-size: 16px; }
+    footer { margin-top: 28px; font-size: 12px; color: var(--muted); }
+    @media print {
+      body { background: white; }
+      .sheet { margin: 0; box-shadow: none; max-width: none; padding: 0; }
+    }
+    @media (max-width: 700px) {
+      .sheet { margin: 0; padding: 28px 20px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <div class="brand">
+        My<span>Clinic</span>
+        <small>Beauty clinic management system</small>
+      </div>
+      <p class="kicker">Sales brief</p>
+      <h1>One place for the day of a beauty or dermatology clinic.</h1>
+      <p class="lead">
+        MyClinic is software for a single clinic. Reception books the day, the doctor sees the patient and confirms the session, and the owner sees what was done and what was paid. It is built for clinics that still run on paper files, WhatsApp, and spreadsheets.
+      </p>
+    </header>
+
+    <h2>Who it is for</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Clinic owner</h3>
+        <p>Wants the schedule, the stock, and the day’s money in one system, with each staff member seeing only their own work.</p>
+      </div>
+      <div class="card">
+        <h3>Dermatologist or aesthetic doctor</h3>
+        <p>Works in sessions: laser, injectables, skin treatments, follow-ups. Needs the patient file, photos, and a clear list of who is in today.</p>
+      </div>
+      <div class="card">
+        <h3>Reception and assistants</h3>
+        <p>Book appointments, find the patient, send a reminder, and close the visit with cash or card.</p>
+      </div>
+      <div class="card">
+        <h3>Accountant</h3>
+        <p>Needs session and financial reports they can export, plus an end-of-day email, without sitting in the clinical screens.</p>
+      </div>
+    </div>
+    <p style="margin-top: 14px;">
+      A good first conversation is with a clinic that has more than one doctor, a busy reception, and treatments sold as packages or repeat sessions. Solo practices can use it too. The license is for one clinic. A second branch is a separate conversation.
+    </p>
+
+    <h2>What the clinic gets</h2>
+    <ul>
+      <li><strong>The day.</strong> A calendar, today’s patients, and a doctor schedule. Reminders go out by SMS through the clinic’s own SMS Misr account.</li>
+      <li><strong>The patient.</strong> One file per patient and doctor: sessions, photos, prescriptions, and attachments. The doctor confirms the session clinically after the visit.</li>
+      <li><strong>The menu and the offers.</strong> Services with price and duration, plus coupons the desk can apply.</li>
+      <li><strong>The room.</strong> Materials and tools, with spreadsheet import and export so opening stock does not have to be typed by hand.</li>
+      <li><strong>The money.</strong> Checkout in cash or Visa, sales and financial reports, export, and an end-of-day email.</li>
+      <li><strong>The team.</strong> Separate logins for super admin, admin, doctor, assistant, and accountant. English and Arabic. The clinic’s own currency.</li>
+    </ul>
+
+    <h2>How to open the meeting</h2>
+    <div class="pitch">
+      <p>
+        “If reception, the doctor, and the accountant each keep their own list, the day gets lost. MyClinic is the clinic’s own system: who is coming, what was done, what was used, and what was paid. The doctor confirms the session. The owner gets the day by email. It works in Arabic and English.”
+      </p>
+    </div>
+    <p class="pitch ar" style="margin-top: 10px;">
+      «لو الاستقبال والطبيب والحسابات كل واحد ماسك ورقة لوحده، اليوم بيتوه. ماي كلينك نظام العيادة نفسها: مين جاي، إيه اللي اتعمل، إيه اللي اتستخدم، وإيه اللي اتدفع. الطبيب يأكد الجلسة، وصاحب العيادة يوصله اليوم على الإيميل. النظام بالعربي والإنجليزي.»
+    </p>
+
+    <h2>Questions that show the fit</h2>
+    <ul>
+      <li>Where is today’s list written, and who updates it when a patient moves or cancels?</li>
+      <li>Can the doctor open the last session, the photos, and the prescription without asking reception?</li>
+      <li>How do you know which sessions are done clinically and which are only booked?</li>
+      <li>At the end of the day, who adds up cash and card, and how long does that take?</li>
+      <li>Are materials counted in a spreadsheet that is already out of date?</li>
+    </ul>
+    <p>If two or three of those answers are “on paper” or “on WhatsApp”, the clinic is the right buyer.</p>
+
+    <h2>Say this about setup</h2>
+    <ul>
+      <li>The clinic gets its own cloud login, clinic name, currency, and first admin account.</li>
+      <li>Opening lists can be loaded from Excel or CSV: patients, services, materials and tools, and staff.</li>
+      <li>Training covers admin, reception, doctors, and the accountant in one session.</li>
+      <li>SMS reminders use the clinic’s SMS Misr account. Message credits stay with SMS Misr.</li>
+      <li>Hosting and the domain name are paid by the clinic to the provider. Support covers fixes and help. New features are quoted on their own.</li>
+    </ul>
+
+    <div class="note">
+      Each license is for one clinic. The seller keeps the source code. Old appointment history, session notes, and paper photos are not part of opening data entry. Mobile apps, a second branch, and online payment gateways are outside this package. Prices and payment terms sit in the quotation, not in this brief.
+    </div>
+
+    <footer>
+      MyClinic · Brief for doctors and clinics · Hand this page to the owner, the medical director, or the clinic manager.
+    </footer>
+  </article>
+</body>
+</html>

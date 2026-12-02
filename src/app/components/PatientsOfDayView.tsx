@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Calendar, Clock, User, Mail, Send, CheckCircle2, AlertCircle, CreditCard, Loader2 } from 'lucide-react';
+import { Calendar, Clock, User, Mail, Send, CheckCircle2, AlertCircle, CreditCard, Loader2, Banknote } from 'lucide-react';
 import { NotificationRecord } from '../types';
 import type { Appointment } from './CalendarView';
 import { toast } from 'sonner';
 import { notificationService } from '../../lib/services/notificationService';
 import { appointmentService } from '../../lib/services/appointmentService';
+import { useClinicConfig } from '../../lib/i18n/LocaleContext';
 
 interface PatientsOfDayViewProps {
   appointments: Appointment[];
-  userRole: 'doctor' | 'assistant';
-  /** For doctors: must be the doctor's UUID (same as appointment.doctorId). For assistants: unused (all doctors' appointments). */
+  userRole: 'doctor' | 'assistant' | 'admin' | 'superadmin';
   currentUserId: string;
   onAppointmentsChange?: () => void;
 }
@@ -42,6 +42,8 @@ export default function PatientsOfDayView({
   const [selectedDay, setSelectedDay] = useState<'today' | 'tomorrow'>('today');
   const [notifications, setNotifications] = useState<NotificationRecord[]>(initialNotifications);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [payForm, setPayForm] = useState<{ id: string; amount: string; method: 'cash' | 'visa' } | null>(null);
+  const { t, currency } = useClinicConfig();
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -109,17 +111,22 @@ export default function PatientsOfDayView({
     }
   };
 
-  const handlePay = async (appointment: Appointment) => {
+  const handlePay = async (appointment: Appointment, amount: number, method: 'cash' | 'visa') => {
     if (appointmentIsPaid(appointment) || !sessionHasStarted(appointment)) return;
     setPayingId(appointment.id);
     try {
-      const result = await appointmentService.checkout(appointment.id);
+      const result = await appointmentService.checkout(appointment.id, {
+        paymentAmount: amount,
+        paymentMethod: method,
+      });
+      const paid = result.sessionRecord.paymentAmount ?? result.sessionRecord.servicePrice;
       toast.success(
-        `Payment recorded for ${appointment.patientName} — $${result.sessionRecord.servicePrice.toFixed(2)}`,
+        `Session completed for ${appointment.patientName} — ${paid.toFixed(2)} ${currency} (${method})`,
       );
+      setPayForm(null);
       onAppointmentsChange?.();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Payment failed');
+      toast.error(error instanceof Error ? error.message : 'Could not complete session');
     } finally {
       setPayingId(null);
     }
@@ -225,7 +232,6 @@ export default function PatientsOfDayView({
                 const notificationCount = getNotificationCount(appointment.id);
                 const latestNotification = getLatestNotification(appointment.id);
                 const canPay =
-                  userRole === 'assistant' &&
                   !appointmentIsPaid(appointment) &&
                   sessionHasStarted(appointment) &&
                   appointment.status !== 'cancelled';
@@ -240,7 +246,7 @@ export default function PatientsOfDayView({
                             <h4 className="text-lg text-gray-900 mb-1">{appointment.patientName}</h4>
                             <p className="text-pink-600">{appointment.serviceName}</p>
                             {appointment.servicePrice != null && (
-                              <p className="text-sm text-gray-500 mt-1">${appointment.servicePrice.toFixed(2)}</p>
+                              <p className="text-sm text-gray-500 mt-1">{appointment.servicePrice.toFixed(2)} {currency}</p>
                             )}
                           </div>
                           <span
@@ -252,7 +258,7 @@ export default function PatientsOfDayView({
                                   : 'bg-gray-100 text-gray-700'
                             }`}
                           >
-                            {appointmentIsPaid(appointment) ? 'Paid' : appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1)}
+                            {appointmentIsPaid(appointment) ? t('complete.paid') : appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1)}
                           </span>
                         </div>
 
@@ -289,22 +295,71 @@ export default function PatientsOfDayView({
                       </div>
 
                       <div className="flex flex-col gap-2 lg:w-48">
-                        {userRole === 'assistant' && (
                           <>
-                            <p className="text-xs text-gray-600 mb-1">Payment:</p>
+                            <p className="text-xs text-gray-600 mb-1">{t('complete.title')}:</p>
                             {appointmentIsPaid(appointment) ? (
                               <div className="flex items-center justify-center gap-2 px-4 py-2 bg-green-50 text-green-700 rounded-lg text-sm border border-green-200">
                                 <CheckCircle2 className="w-4 h-4" />
-                                Paid
+                                {t('complete.paid')}
+                                {appointment.paymentMethod && (
+                                  <span className="text-xs">
+                                    ({appointment.paymentMethod} {appointment.paymentAmount?.toFixed(0)} {currency})
+                                  </span>
+                                )}
+                              </div>
+                            ) : payForm?.id === appointment.id ? (
+                              <div className="space-y-2 border border-pink-100 rounded-lg p-3 bg-pink-50">
+                                <label className="text-xs text-gray-600">{t('complete.amount')}</label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="0.01"
+                                  value={payForm.amount}
+                                  onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
+                                  className="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm"
+                                />
+                                <div className="grid grid-cols-2 gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPayForm({ ...payForm, method: 'cash' })}
+                                    className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs ${payForm.method === 'cash' ? 'bg-pink-600 text-white' : 'bg-white border'}`}
+                                  >
+                                    <Banknote className="w-3 h-3" />
+                                    {t('complete.cash')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPayForm({ ...payForm, method: 'visa' })}
+                                    className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs ${payForm.method === 'visa' ? 'bg-pink-600 text-white' : 'bg-white border'}`}
+                                  >
+                                    <CreditCard className="w-3 h-3" />
+                                    {t('complete.visa')}
+                                  </button>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={!canPay || isPaying}
+                                  onClick={() => handlePay(appointment, Number(payForm.amount) || 0, payForm.method)}
+                                  className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-pink-600 text-white rounded-lg text-sm disabled:opacity-50"
+                                >
+                                  {isPaying ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                                  {t('complete.submit')}
+                                </button>
                               </div>
                             ) : (
                               <button
-                                onClick={() => handlePay(appointment)}
+                                onClick={() =>
+                                  setPayForm({
+                                    id: appointment.id,
+                                    amount: String(appointment.servicePrice ?? 0),
+                                    method: 'cash',
+                                  })
+                                }
                                 disabled={!canPay || isPaying}
                                 title={
                                   !sessionHasStarted(appointment)
                                     ? 'Available when session start time has passed'
-                                    : 'Record payment and create session'
+                                    : 'Record payment and complete session'
                                 }
                                 className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                                   canPay
@@ -312,19 +367,14 @@ export default function PatientsOfDayView({
                                     : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                 }`}
                               >
-                                {isPaying ? (
-                                  <Loader2 className="w-4 h-4 animate-spin" />
-                                ) : (
-                                  <CreditCard className="w-4 h-4" />
-                                )}
-                                Pay
+                                <CreditCard className="w-4 h-4" />
+                                {t('complete.submit')}
                                 {appointment.servicePrice != null && canPay && (
-                                  <span className="opacity-90">${appointment.servicePrice.toFixed(0)}</span>
+                                  <span className="opacity-90">{appointment.servicePrice.toFixed(0)} {currency}</span>
                                 )}
                               </button>
                             )}
                           </>
-                        )}
 
                         <p className="text-xs text-gray-600 mb-1 mt-2">Send Notification:</p>
                         <button

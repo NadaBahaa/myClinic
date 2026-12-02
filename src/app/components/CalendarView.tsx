@@ -28,6 +28,10 @@ export interface Appointment {
   isPaid?: boolean;
   isPayable?: boolean;
   sessionRecordId?: string | null;
+  patientFileId?: string | null;
+  paymentMethod?: string | null;
+  paymentAmount?: number | null;
+  needsClinicalConfirm?: boolean;
 }
 
 function toTimeHHMM(t: string): string {
@@ -53,6 +57,10 @@ export function toCalendarAppointment(api: {
   isPaid?: boolean;
   isPayable?: boolean;
   sessionRecordId?: string | null;
+  patientFileId?: string | null;
+  paymentMethod?: string | null;
+  paymentAmount?: number | null;
+  needsClinicalConfirm?: boolean;
 }): Appointment {
   return {
     id: api.id,
@@ -72,6 +80,10 @@ export function toCalendarAppointment(api: {
     isPaid: api.isPaid ?? false,
     isPayable: api.isPayable ?? false,
     sessionRecordId: api.sessionRecordId ?? null,
+    patientFileId: api.patientFileId ?? null,
+    paymentMethod: api.paymentMethod ?? null,
+    paymentAmount: api.paymentAmount ?? null,
+    needsClinicalConfirm: api.needsClinicalConfirm ?? false,
   };
 }
 

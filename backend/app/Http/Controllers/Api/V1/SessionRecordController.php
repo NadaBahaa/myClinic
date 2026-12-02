@@ -83,6 +83,58 @@ class SessionRecordController extends Controller
         return response()->json(new SessionRecordResource($session));
     }
 
+    public function pendingClinical(): JsonResponse
+    {
+        $user = request()->user();
+        if ($user->role === 'accountant') {
+            abort(403);
+        }
+
+        $query = SessionRecord::query()
+            ->with(['patientFile.patient', 'patientFile.doctor', 'materialUsages.material', 'appointment', 'service'])
+            ->whereNotNull('payment_confirmed_at')
+            ->whereNull('clinical_confirmed_at');
+
+        if ($user->role === 'doctor') {
+            $user->loadMissing('doctor');
+            if (! $user->doctor) {
+                return response()->json([]);
+            }
+            $query->whereHas('patientFile', fn ($q) => $q->where('doctor_id', $user->doctor->id));
+        }
+
+        $sessions = $query->latest('date')->get();
+
+        return response()->json(SessionRecordResource::collection($sessions)->resolve());
+    }
+
+    public function confirmClinical(Request $request, string $fileUuid, string $sessionUuid): JsonResponse
+    {
+        $file = PatientFile::where('uuid', $fileUuid)->firstOrFail();
+        $session = SessionRecord::where('uuid', $sessionUuid)
+            ->where('patient_file_id', $file->id)
+            ->firstOrFail();
+
+        $this->authorize('clinicalConfirm', $session);
+
+        $validated = $request->validate([
+            'clinicalNotes' => 'nullable|string|max:5000',
+            'materials'     => 'nullable|array',
+            'materials.*.materialId' => 'required_with:materials|uuid',
+            'materials.*.quantity'   => 'required_with:materials|numeric|min:0.01',
+            'materials.*.unitPrice'  => 'nullable|numeric|min:0',
+        ]);
+
+        $session = $this->sessions->confirmClinical(
+            $session,
+            $request->user(),
+            $validated['clinicalNotes'] ?? null,
+            $validated['materials'] ?? []
+        );
+
+        return response()->json(new SessionRecordResource($session));
+    }
+
     public function destroy(string $fileUuid, string $sessionUuid): JsonResponse
     {
         $file    = PatientFile::where('uuid', $fileUuid)->firstOrFail();

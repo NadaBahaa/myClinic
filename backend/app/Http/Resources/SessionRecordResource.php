@@ -38,6 +38,12 @@ class SessionRecordResource extends JsonResource
             'netProfit'           => $this->net_profit,
             'performedBy'         => $this->performed_by,
             'notes'               => $this->notes,
+            'paymentMethod'       => $this->payment_method,
+            'paymentAmount'       => $this->payment_amount !== null ? (float) $this->payment_amount : null,
+            'paymentConfirmedAt'  => $this->payment_confirmed_at?->toIso8601String(),
+            'clinicalConfirmedAt' => $this->clinical_confirmed_at?->toIso8601String(),
+            'clinicalNotes'       => $this->clinical_notes,
+            'needsClinicalConfirm'=> $this->payment_confirmed_at !== null && $this->clinical_confirmed_at === null,
         ];
     }
 }

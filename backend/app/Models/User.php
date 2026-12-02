@@ -13,7 +13,7 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
-        'uuid', 'name', 'email', 'password', 'role', 'is_active', 'practitioner_type_id',
+        'uuid', 'name', 'email', 'password', 'role', 'is_active', 'locale', 'practitioner_type_id',
         'perm_show_calendar', 'perm_show_patients', 'perm_show_doctors',
         'perm_show_services', 'perm_show_users', 'perm_show_settings',
         'perm_show_activity_log', 'perm_show_reports', 'perm_show_materials_tools', 'perm_show_practitioner_types',
@@ -24,6 +24,7 @@ class User extends Authenticatable
     protected $casts = [
         'password'                     => 'hashed',
         'is_active'                    => 'boolean',
+        'locale'                       => 'string',
         'perm_show_calendar'           => 'boolean',
         'perm_show_patients'           => 'boolean',
         'perm_show_doctors'            => 'boolean',

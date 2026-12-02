@@ -130,8 +130,20 @@ export default function ServiceDetailModal({ service, onClose, onSave, onDelete 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.name || !formData.category || !formData.duration || formData.price == null || !formData.description) {
+    if (!formData.name.trim() || !formData.category || !formData.duration || formData.price == null || !formData.description.trim()) {
       toast.error('Please fill in all required fields');
+      return;
+    }
+    if (formData.duration < 5 || formData.duration > 480) {
+      toast.error('Duration must be between 5 and 480 minutes');
+      return;
+    }
+    if (formData.price < 0) {
+      toast.error('Price must be 0 or greater');
+      return;
+    }
+    if (!(formData.allowedPractitionerTypeIds ?? []).length) {
+      toast.error('Select at least one practitioner type');
       return;
     }
 
@@ -161,9 +173,14 @@ export default function ServiceDetailModal({ service, onClose, onSave, onDelete 
     }
   };
 
-  const availableToLink = materialsCatalog.filter(
-    (m) => !(formData.defaultMaterials ?? []).some((r) => r.materialId === m.id),
-  );
+  const availableToLink = materialsCatalog.filter((m) => {
+    if ((formData.defaultMaterials ?? []).some((r) => r.materialId === m.id)) return false;
+    const selectedTypes = formData.allowedPractitionerTypeIds ?? [];
+    const materialTypes = m.practitionerTypeIds ?? m.practitionerTypes?.map((t) => t.id) ?? [];
+    if (selectedTypes.length === 0) return false;
+    if (materialTypes.length === 0) return false;
+    return materialTypes.some((id) => selectedTypes.includes(id));
+  });
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -276,7 +293,8 @@ export default function ServiceDetailModal({ service, onClose, onSave, onDelete 
           </div>
 
           <div>
-            <h3 className="text-lg text-gray-900 mb-4">Allowed Practitioner Types</h3>
+            <h3 className="text-lg text-gray-900 mb-4">Allowed Practitioner Types *</h3>
+            <p className="text-sm text-gray-500 mb-3">Services must belong to at least one profession.</p>
             <div className="space-y-4">
               {activePractitionerTypes.map((type) => (
                 <div key={type.id} className="flex items-center gap-2">

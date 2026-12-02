@@ -108,8 +108,18 @@ class AppointmentController extends Controller
 
         $this->authorize('checkout', $appt);
 
-        $session = $this->checkout->checkout($appt, request()->user());
-        $appt->refresh()->load(['patient', 'doctor', 'services', 'sessionRecord']);
+        $validated = request()->validate([
+            'paymentAmount' => 'required|numeric|min:0|max:999999.99',
+            'paymentMethod' => 'required|in:cash,visa',
+        ]);
+
+        $session = $this->checkout->checkout(
+            $appt,
+            request()->user(),
+            (float) $validated['paymentAmount'],
+            $validated['paymentMethod']
+        );
+        $appt->refresh()->load(['patient', 'doctor', 'services', 'sessionRecord.patientFile']);
 
         return response()->json([
             'appointment'   => new AppointmentResource($appt),

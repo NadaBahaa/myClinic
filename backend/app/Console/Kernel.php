@@ -14,6 +14,7 @@ class Kernel extends ConsoleKernel
     {
         // Send appointment reminders daily at 09:00 (for appointments 1–N days ahead)
         $schedule->command('reminders:send')->dailyAt('09:00');
+        $schedule->command('reports:end-of-day')->dailyAt('22:00');
     }
 
     /**

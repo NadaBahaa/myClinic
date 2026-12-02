@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Quotation MC-2026-1015-R1 — MyClinic</title>
+  <style>
+    :root {
+      --ink: #1c1917;
+      --muted: #57534e;
+      --line: #e7e5e4;
+      --rose: #9f1239;
+      --rose-soft: #fff1f2;
+      --paper: #fff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f5f5f4;
+      color: var(--ink);
+      font: 14px/1.5 "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    .sheet {
+      max-width: 860px;
+      margin: 32px auto;
+      background: var(--paper);
+      padding: 48px 52px 40px;
+      box-shadow: 0 8px 30px rgba(28, 25, 23, 0.08);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      border-bottom: 3px solid var(--rose);
+      padding-bottom: 18px;
+    }
+    .brand {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .brand span { color: var(--rose); }
+    .brand small {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+    .meta { text-align: right; font-size: 13px; color: var(--muted); }
+    .meta strong { color: var(--ink); font-size: 16px; display: block; margin-bottom: 4px; }
+    h1 { font-size: 22px; margin: 28px 0 6px; }
+    .lead { color: var(--muted); margin: 0 0 22px; }
+    .parties {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .box h2 {
+      margin: 0 0 8px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--rose);
+    }
+    .box p { margin: 0; }
+    h3 { margin: 26px 0 8px; font-size: 16px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    .total td { font-weight: 700; border-bottom: none; font-size: 15px; }
+    .grand { background: var(--rose-soft); border-radius: 8px; }
+    .grand td { border-bottom: none; padding: 14px 10px; }
+    ul { margin: 8px 0 0; padding-left: 18px; }
+    li { margin: 4px 0; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .note {
+      margin-top: 22px;
+      background: #fafaf9;
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .sign {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      margin-top: 36px;
+    }
+    .line { border-top: 1px solid var(--ink); margin-top: 48px; padding-top: 6px; font-size: 13px; }
+    footer { margin-top: 28px; font-size: 12px; color: var(--muted); }
+    @media print {
+      body { background: white; }
+      .sheet { margin: 0; box-shadow: none; max-width: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <div class="brand">
+        My<span>Clinic</span>
+        <small>Beauty clinic management system</small>
+      </div>
+      <div class="meta">
+        <strong>QUOTATION</strong>
+        No. MC-2026-1015-R1<br />
+        Date: 15 October 2026<br />
+        Valid until: 14 November 2026<br />
+        Currency: Egyptian pound (EGP)
+      </div>
+    </header>
+
+    <h1>One clinic license, cloud, SMS, and data entry</h1>
+    <p class="lead">
+      This offer replaces MC-2026-1015. It is one package for a single clinic: the software license, first-year support, cloud setup, SMS Misr connection, and opening data entry. Prices exclude 14% VAT. The seller keeps the source code.
+    </p>
+
+    <div class="parties">
+      <div class="box">
+        <h2>Prepared for</h2>
+        <p>
+          Client name: ___________________________<br />
+          Clinic / company: _______________________<br />
+          Contact: ________________________________
+        </p>
+      </div>
+      <div class="box">
+        <h2>Prepared by</h2>
+        <p>
+          MyClinic<br />
+          Beauty Clinic Management App<br />
+          Single-clinic package
+        </p>
+      </div>
+    </div>
+
+    <h3>Package</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Description</th>
+          <th class="num">Amount (EGP)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Software license</td>
+          <td>Perpetual right for one clinic. Calendar and appointments, patients and files, sessions and clinical confirmation, photos, prescriptions, services, coupons, materials and tools, payments, reports, end-of-day email, English and Arabic, and role permissions for super admin, admin, doctor, assistant, and accountant.</td>
+          <td class="num">95,000</td>
+        </tr>
+        <tr>
+          <td>Setup and go-live</td>
+          <td>Production install, clinic name and currency, first admin account, and a working login.</td>
+          <td class="num">15,000</td>
+        </tr>
+        <tr>
+          <td>Training</td>
+          <td>One on-site or online session for admin, reception, doctors, and accountant (up to 6 people, up to 4 hours).</td>
+          <td class="num">8,000</td>
+        </tr>
+        <tr>
+          <td>Support, 12 months</td>
+          <td>Bug fixes and help by email or phone on business days. New features are quoted separately.</td>
+          <td class="num">18,000</td>
+        </tr>
+        <tr>
+          <td>Cloud setup</td>
+          <td>First server, domain pointing, SSL, and the production build. Monthly hosting and the domain name are paid by the buyer to the provider.</td>
+          <td class="num">6,000</td>
+        </tr>
+        <tr>
+          <td>SMS Misr connection</td>
+          <td>Connect the clinic’s SMS Misr account so appointment reminders can be sent. Message credits are billed by SMS Misr.</td>
+          <td class="num">4,000</td>
+        </tr>
+        <tr>
+          <td>Data entry</td>
+          <td>Load opening records from Excel or CSV supplied by the clinic: up to 2,000 patients, 200 services, 500 materials and tools, and 25 doctors and staff accounts. Records above these limits are priced before that extra work starts.</td>
+          <td class="num">12,000</td>
+        </tr>
+        <tr class="total">
+          <td colspan="2">Total, excluding VAT</td>
+          <td class="num">158,000</td>
+        </tr>
+        <tr class="total grand">
+          <td colspan="2">Total, including 14% VAT</td>
+          <td class="num">180,120</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="cols">
+      <div>
+        <h3>Payment</h3>
+        <ul>
+          <li>50% (79,000 EGP + VAT) to start.</li>
+          <li>40% at go-live, after cloud, SMS, and data entry are done.</li>
+          <li>10% after training.</li>
+          <li>Bank transfer in EGP. Work starts after the first payment clears.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Delivery</h3>
+        <ul>
+          <li>Cloud go-live: 10 business days after the first payment, server access, and the domain.</li>
+          <li>SMS connection: within those 10 days, once the clinic’s SMS Misr credentials are provided.</li>
+          <li>Data entry: 7 business days after a clean Excel or CSV file is received.</li>
+          <li>Training: within 5 business days of go-live.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>What the clinic needs to send for data entry</h3>
+    <ul>
+      <li>Patient list: name, phone, and any notes already on file.</li>
+      <li>Services: name, price, and duration.</li>
+      <li>Materials and tools: name, unit, and current quantity or price if available.</li>
+      <li>Doctors and staff: name, role, and phone or email for each login.</li>
+    </ul>
+
+    <h3>Not included</h3>
+    <ul>
+      <li>VAT is shown above. Monthly cloud hosting, domain renewal, and SMS Misr message credits are paid by the clinic to those providers.</li>
+      <li>Records above 2,000 patients, 200 services, 500 materials, or 25 users.</li>
+      <li>Old appointment history, session notes, photos, and paper files. Only the opening lists above are entered.</li>
+      <li>A second branch, source code, mobile apps, and payment-gateway integration.</li>
+    </ul>
+
+    <div class="note">
+      Quotation MC-2026-1015-R1 is valid until 14 November 2026. Acceptance is written confirmation of this package and payment of the first installment. This is a license for one clinic. The seller keeps the source code.
+    </div>
+
+    <div class="sign">
+      <div>
+        <div class="line">Seller signature and date</div>
+      </div>
+      <div>
+        <div class="line">Buyer signature, name, and date</div>
+      </div>
+    </div>
+
+    <footer>
+      MyClinic · Quotation MC-2026-1015-R1 · 15 October 2026 · One clinic package
+    </footer>
+  </article>
+</body>
+</html>

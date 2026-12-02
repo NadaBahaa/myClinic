@@ -65,6 +65,7 @@ export function parseSessionUser(raw: unknown): User | null {
           : undefined,
     doctorId:
       typeof o.doctorId === 'string' ? o.doctorId : o.doctorId === null ? null : undefined,
+    locale: o.locale === 'ar' ? 'ar' : 'en',
     permissions,
     moduleVisibility,
   };
@@ -105,6 +106,13 @@ export const authService = {
       throw new Error('Invalid session');
     }
     return user;
+  },
+
+  async updateLocale(locale: 'en' | 'ar'): Promise<void> {
+    await apiFetch('/auth/locale', {
+      method: 'PUT',
+      body: { locale },
+    });
   },
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {

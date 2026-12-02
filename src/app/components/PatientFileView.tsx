@@ -1079,6 +1079,12 @@ export default function PatientFileView({
                         <div>
                           <p className="text-xs text-gray-500">Charged</p>
                           <p className="text-base text-blue-700">EGP {session.servicePrice.toFixed(2)}</p>
+                          {session.paymentMethod && (
+                            <p className="text-xs text-gray-500 mt-1">
+                              {session.paymentMethod}
+                              {session.paymentAmount != null ? ` · ${session.paymentAmount.toFixed(2)}` : ''}
+                            </p>
+                          )}
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Materials Cost</p>

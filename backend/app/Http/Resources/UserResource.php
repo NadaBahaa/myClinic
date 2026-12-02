@@ -14,8 +14,9 @@ class UserResource extends JsonResource
             'email'              => $this->email,
             'role'               => $this->role,
             'isActive'           => (bool) $this->is_active,
-            'practitionerTypeId' => $this->practitionerType?->uuid,
+            'practitionerTypeId' => $this->practitionerType?->uuid ?? $this->doctor?->practitionerType?->uuid,
             'doctorId'           => $this->when($this->relationLoaded('doctor') && $this->doctor, fn () => $this->doctor->uuid),
+            'locale'             => in_array($this->locale, ['en', 'ar'], true) ? $this->locale : 'en',
             'permissions'        => $this->permissions, // uses model accessor
         ];
     }

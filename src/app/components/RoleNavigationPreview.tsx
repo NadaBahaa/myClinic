@@ -29,6 +29,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   calendar: Calendar,
   patients: Users,
   'patients-day': Bell,
+  'confirm-sessions': Bell,
   'my-patients': FolderOpen,
   doctors: UserCog,
   services: Sparkles,

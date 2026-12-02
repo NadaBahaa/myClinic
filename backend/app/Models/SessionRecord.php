@@ -15,6 +15,8 @@ class SessionRecord extends Model
         'service_id', 'coupon_id', 'service_name', 'service_price',
         'discount_amount', 'original_service_price',
         'total_materials_cost', 'net_profit', 'performed_by', 'notes',
+        'payment_method', 'payment_amount', 'payment_confirmed_at', 'payment_confirmed_by',
+        'clinical_confirmed_at', 'clinical_confirmed_by', 'clinical_notes',
     ];
 
     protected $casts = [
@@ -24,6 +26,9 @@ class SessionRecord extends Model
         'original_service_price' => 'float',
         'total_materials_cost'   => 'float',
         'net_profit'             => 'float',
+        'payment_amount'         => 'float',
+        'payment_confirmed_at'   => 'datetime',
+        'clinical_confirmed_at'  => 'datetime',
     ];
 
     protected static function boot(): void
@@ -60,5 +65,20 @@ class SessionRecord extends Model
     public function photos()
     {
         return $this->hasMany(PatientPhoto::class, 'session_id');
+    }
+
+    public function paymentConfirmedByUser()
+    {
+        return $this->belongsTo(User::class, 'payment_confirmed_by');
+    }
+
+    public function clinicalConfirmedByUser()
+    {
+        return $this->belongsTo(User::class, 'clinical_confirmed_by');
+    }
+
+    public function needsClinicalConfirm(): bool
+    {
+        return $this->payment_confirmed_at !== null && $this->clinical_confirmed_at === null;
     }
 }

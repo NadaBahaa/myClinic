@@ -5,6 +5,8 @@ import DoctorDetailModal, { Doctor } from './DoctorDetailModal';
 import { usePractitionerTypes } from '../contexts/PractitionerTypeContext';
 import { doctorService } from '../../lib/services/doctorService';
 import { serviceService, type ClinicService } from '../../lib/services/serviceService';
+import SpreadsheetExchangeBar from './SpreadsheetExchangeBar';
+import { useAuth } from '../App';
 
 function toDoctor(d: Awaited<ReturnType<typeof doctorService.get>>): Doctor {
   return {
@@ -26,6 +28,7 @@ function toDoctor(d: Awaited<ReturnType<typeof doctorService.get>>): Doctor {
 }
 
 export default function DoctorsView() {
+  const { user } = useAuth();
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -115,13 +118,22 @@ export default function DoctorsView() {
           <h1 className="text-2xl text-gray-900 mb-1">Doctors</h1>
           <p className="text-gray-600">{doctors.length} doctors on staff</p>
         </div>
-        <button
+        <div className="flex flex-wrap items-center gap-2">
+          <SpreadsheetExchangeBar
+            entity="doctors"
+            canImport={user?.role === 'admin' || user?.role === 'superadmin'}
+            onImported={() => {
+              doctorService.getAll().then((list) => setDoctors(list.map(toDoctor))).catch(() => {});
+            }}
+          />
+          <button
           onClick={handleAddDoctor}
           className="flex items-center gap-2 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition-colors"
         >
           <Plus className="w-5 h-5" />
           Add Doctor
         </button>
+        </div>
       </div>
 
       {/* Search */}

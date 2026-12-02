@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Calendar, Users, UserCog, Sparkles, LogOut, Settings, Bell, Shield, Briefcase, Package, History, BarChart3, Tag } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../App';
@@ -8,7 +8,7 @@ import DoctorsView from './DoctorsView';
 import ServicesView from './ServicesView';
 import SettingsView from './SettingsView';
 import UsersView from './UsersView';
-import NotificationPanel from './NotificationPanel';
+import StaffAlertsBell from './StaffAlertsBell';
 import PractitionerTypesView from './PractitionerTypesView';
 import MaterialsToolsView from './MaterialsToolsView';
 import BacklogView from './BacklogView';
@@ -17,11 +17,19 @@ import CouponsView from './CouponsView';
 import AdminNotificationsView from './AdminNotificationsView';
 import DashboardShell from './DashboardShell';
 import { useRoleNavigation, useSyncActiveTab } from '../../lib/navigation/useRoleNavigation';
+import PatientsOfDayView from './PatientsOfDayView';
+import LanguageSwitcher from './LanguageSwitcher';
+import { appointmentService } from '../../lib/services/appointmentService';
+import { toCalendarAppointment, type Appointment } from './CalendarView';
+import { formatLocalDateYYYYMMDD } from '../../lib/date';
+import { useClinicConfig } from '../../lib/i18n/LocaleContext';
+import { toast } from 'sonner';
 
-type Tab = 'calendar' | 'patients' | 'doctors' | 'services' | 'coupons' | 'users' | 'settings' | 'practitioner-types' | 'materials-tools' | 'backlog' | 'reports' | 'notifications';
+type Tab = 'calendar' | 'patients-day' | 'patients' | 'doctors' | 'services' | 'coupons' | 'users' | 'settings' | 'practitioner-types' | 'materials-tools' | 'backlog' | 'reports' | 'notifications';
 
 const TAB_ICONS: Record<Tab, LucideIcon> = {
   calendar: Calendar,
+  'patients-day': Bell,
   patients: Users,
   doctors: UserCog,
   services: Sparkles,
@@ -37,10 +45,28 @@ const TAB_ICONS: Record<Tab, LucideIcon> = {
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<Tab>('calendar');
-  const [showNotifications, setShowNotifications] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { t } = useClinicConfig();
   const { sidebarTabs, isTabVisible } = useRoleNavigation('admin');
+  const [dayAppointments, setDayAppointments] = useState<Appointment[]>([]);
+
+  const loadPatientsOfDayAppointments = useCallback(() => {
+    const today = new Date();
+    const todayStr = formatLocalDateYYYYMMDD(today);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowStr = formatLocalDateYYYYMMDD(tomorrow);
+    Promise.all([appointmentService.byDate(todayStr), appointmentService.byDate(tomorrowStr)])
+      .then(([a, b]) => setDayAppointments([...a.map(toCalendarAppointment), ...b.map(toCalendarAppointment)]))
+      .catch(() => toast.error('Failed to load appointments'));
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'patients-day') {
+      loadPatientsOfDayAppointments();
+    }
+  }, [activeTab, loadPatientsOfDayAppointments]);
 
   useSyncActiveTab(activeTab, setActiveTab, sidebarTabs);
 
@@ -58,15 +84,9 @@ export default function AdminDashboard() {
       mobileTitle="Admin"
       mainTestId="admin-dashboard"
       mobileActions={
-        <button
-          type="button"
-          onClick={() => setShowNotifications(!showNotifications)}
-          className="relative p-2 rounded-full border border-gray-200 bg-white shadow-sm"
-          aria-label="Notifications"
-        >
-          <Bell className="w-5 h-5 text-gray-700" />
-          <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-red-500 rounded-full" />
-        </button>
+        <div className="scale-90">
+          <StaffAlertsBell />
+        </div>
       }
       header={
         <>
@@ -76,6 +96,7 @@ export default function AdminDashboard() {
           </div>
           <p className="text-sm text-gray-600">{user.name}</p>
           <p className="text-xs text-gray-500">{user.email}</p>
+          <LanguageSwitcher />
           <div className="mt-2">
             <span className="inline-block px-2 py-1 bg-purple-100 text-purple-700 text-xs rounded-full">
               Admin
@@ -101,7 +122,7 @@ export default function AdminDashboard() {
                     }`}
                   >
                     <Icon className="w-5 h-5 flex-shrink-0" />
-                    <span className="text-left truncate">{tab.label}</span>
+                    <span className="text-left truncate">{t(`nav.${tab.id}`, tab.label)}</span>
                   </button>
                 );
               })}
@@ -121,21 +142,23 @@ export default function AdminDashboard() {
       }
     >
       <h1 className="hidden md:block text-2xl font-semibold text-gray-900 mb-4">Admin Dashboard</h1>
-      <button
-        type="button"
-        onClick={() => setShowNotifications(!showNotifications)}
-        className="hidden md:block fixed top-8 right-8 p-3 bg-white rounded-full shadow-lg hover:shadow-xl transition-shadow z-40 border border-gray-200"
-        aria-label="Notifications"
-      >
-        <Bell className="w-5 h-5 text-gray-700" />
-        <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full" />
-      </button>
+      <div className="hidden md:block fixed top-8 right-8 z-40">
+        <StaffAlertsBell />
+      </div>
 
       {sidebarTabs.length === 0 && (
         <p className="text-gray-500">No modules are enabled for your account. Contact a super admin.</p>
       )}
 
       {activeTab === 'calendar' && isTabVisible('calendar') && <CalendarView />}
+      {activeTab === 'patients-day' && isTabVisible('patients-day') && (
+        <PatientsOfDayView
+          appointments={dayAppointments}
+          userRole="admin"
+          currentUserId={user.id}
+          onAppointmentsChange={loadPatientsOfDayAppointments}
+        />
+      )}
       {activeTab === 'patients' && isTabVisible('patients') && <PatientsView />}
       {activeTab === 'doctors' && isTabVisible('doctors') && <DoctorsView />}
       {activeTab === 'services' && isTabVisible('services') && <ServicesView />}
@@ -155,8 +178,6 @@ export default function AdminDashboard() {
         </div>
       )}
       {activeTab === 'settings' && isTabVisible('settings') && <SettingsView />}
-
-      {showNotifications && <NotificationPanel onClose={() => setShowNotifications(false)} />}
     </DashboardShell>
   );
 }

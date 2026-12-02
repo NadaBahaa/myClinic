@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Plus, Search, Clock, DollarSign, Tag, Loader2 } from 'lucide-react';
 import ServiceDetailModal, { Service } from './ServiceDetailModal';
 import { serviceService, type ClinicService } from '../../lib/services/serviceService';
+import SpreadsheetExchangeBar from './SpreadsheetExchangeBar';
 import { toast } from 'sonner';
 import { useAuth } from '../App';
 
@@ -116,7 +117,9 @@ export default function ServicesView() {
           <h1 className="text-2xl text-gray-900 mb-1">Services & Treatments</h1>
           <p className="text-gray-600">{loading ? 'Loading…' : `${services.length} services available`}</p>
         </div>
-        {canManageCatalog && (
+        <div className="flex flex-wrap items-center gap-2">
+          <SpreadsheetExchangeBar entity="services" canImport={canManageCatalog} onImported={loadServices} />
+          {canManageCatalog && (
           <button
             type="button"
             onClick={handleAddService}
@@ -125,7 +128,8 @@ export default function ServicesView() {
             <Plus className="w-5 h-5" />
             Add Service
           </button>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="mb-6 space-y-4">

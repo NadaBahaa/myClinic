@@ -1,73 +1,119 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Plus, Search, Package, Wrench, DollarSign, Edit2, Trash2, Loader2, Download, Upload } from 'lucide-react';
 import { MaterialOrTool } from '../types';
 import { toast } from 'sonner';
 import { materialService } from '../../lib/services/materialService';
+import { serviceService, type ClinicService } from '../../lib/services/serviceService';
 import { useAuth } from '../App';
+import { usePractitionerTypes } from '../contexts/PractitionerTypeContext';
 
 interface MaterialToolModalProps {
   item: MaterialOrTool | null;
   onClose: () => void;
   onSave: (item: MaterialOrTool) => Promise<void>;
+  lockPractitionerTypeId?: string | null;
 }
 
-function MaterialToolModal({ item, onClose, onSave }: MaterialToolModalProps) {
+function emptyItem(lockPractitionerTypeId?: string | null): MaterialOrTool {
+  return {
+    id: '',
+    name: '',
+    type: 'material',
+    unitPrice: 0,
+    unit: 'ml',
+    stockQuantity: 0,
+    supplier: '',
+    notes: '',
+    practitionerTypeIds: lockPractitionerTypeId ? [lockPractitionerTypeId] : [],
+    serviceIds: [],
+  };
+}
+
+function MaterialToolModal({ item, onClose, onSave, lockPractitionerTypeId }: MaterialToolModalProps) {
   const isEditing = !!item;
-  const [formData, setFormData] = useState<MaterialOrTool>(
-    item || {
-      id: '',
-      name: '',
-      type: 'material',
-      unitPrice: 0,
-      unit: 'ml',
-      stockQuantity: 0,
-      supplier: '',
-      notes: '',
-    },
+  const { getActivePractitionerTypes } = usePractitionerTypes();
+  const types = getActivePractitionerTypes().filter((type) =>
+    lockPractitionerTypeId ? type.id === lockPractitionerTypeId : true,
   );
+  const [services, setServices] = useState<ClinicService[]>([]);
+  const [formData, setFormData] = useState<MaterialOrTool>(item || emptyItem(lockPractitionerTypeId));
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    serviceService.getAll().then(setServices).catch(() => toast.error('Failed to load services'));
+  }, []);
 
   useEffect(() => {
     if (item) {
       setFormData({
         ...item,
-        stockQuantity: item.stockQuantity,
+        practitionerTypeIds: item.practitionerTypeIds ?? item.practitionerTypes?.map((t) => t.id) ?? [],
+        serviceIds: item.serviceIds ?? item.services?.map((s) => s.id) ?? [],
       });
     } else {
-      setFormData({
-        id: '',
-        name: '',
-        type: 'material',
-        unitPrice: 0,
-        unit: 'ml',
-        stockQuantity: 0,
-        supplier: '',
-        notes: '',
-      });
+      setFormData(emptyItem(lockPractitionerTypeId));
     }
-  }, [item]);
+  }, [item, lockPractitionerTypeId]);
+
+  const toggleId = (field: 'practitionerTypeIds' | 'serviceIds', id: string) => {
+    if (field === 'practitionerTypeIds' && lockPractitionerTypeId) return;
+    const current = formData[field] ?? [];
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    setFormData({ ...formData, [field]: next });
+  };
+
+  const compatibleServices = useMemo(() => {
+    const selected = formData.practitionerTypeIds ?? [];
+    if (selected.length === 0) return services;
+    return services.filter((s) =>
+      (s.allowedPractitionerTypeIds ?? []).some((id) => selected.includes(id)),
+    );
+  }, [services, formData.practitionerTypeIds]);
+
+  useEffect(() => {
+    const allowed = new Set(compatibleServices.map((s) => s.id));
+    const selected = formData.serviceIds ?? [];
+    const next = selected.filter((id) => allowed.has(id));
+    if (next.length !== selected.length) {
+      setFormData((prev) => ({ ...prev, serviceIds: next }));
+    }
+  }, [compatibleServices, formData.serviceIds]);
+
+  const validate = (): boolean => {
+    const next: Record<string, string> = {};
+    const name = formData.name.trim();
+    if (name.length < 2) next.name = 'Enter a name of at least 2 characters.';
+    if (!formData.unit.trim()) next.unit = 'Unit is required.';
+    if (formData.unitPrice < 0 || Number.isNaN(formData.unitPrice)) next.unitPrice = 'Price must be 0 or greater.';
+    if (formData.type === 'material' && (formData.stockQuantity == null || formData.stockQuantity < 0)) {
+      next.stockQuantity = 'Stock quantity is required for materials.';
+    }
+    if (!(formData.practitionerTypeIds ?? []).length) next.practitionerTypeIds = 'Select at least one practitioner type.';
+    if (!(formData.serviceIds ?? []).length) next.serviceIds = 'Select at least one service.';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name) {
-      toast.error('Please enter a name');
+    if (!validate()) {
+      toast.error('Please fix the highlighted fields.');
       return;
     }
     setSaving(true);
     try {
       const payload: Partial<MaterialOrTool> = {
-        name: formData.name,
+        name: formData.name.trim(),
         type: formData.type,
         unitPrice: formData.unitPrice,
-        unit: formData.unit,
-        supplier: formData.supplier,
-        notes: formData.notes,
+        unit: formData.unit.trim(),
+        supplier: formData.supplier?.trim() || '',
+        notes: formData.notes?.trim() || '',
+        practitionerTypeIds: formData.practitionerTypeIds,
+        serviceIds: formData.serviceIds,
       };
-      if (formData.type === 'material') {
-        payload.stockQuantity = formData.stockQuantity ?? 0;
-      } else {
-        payload.stockQuantity = undefined;
-      }
+      payload.stockQuantity = formData.type === 'material' ? formData.stockQuantity ?? 0 : undefined;
       await onSave({
         ...formData,
         ...payload,
@@ -93,7 +139,7 @@ function MaterialToolModal({ item, onClose, onSave }: MaterialToolModalProps) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="p-6 space-y-6" noValidate>
           <div>
             <label className="block mb-2 text-gray-700">Type *</label>
             <div className="grid grid-cols-2 gap-3">
@@ -138,39 +184,45 @@ function MaterialToolModal({ item, onClose, onSave }: MaterialToolModalProps) {
               type="text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600"
+              className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600 ${errors.name ? 'border-red-500' : 'border-gray-300'}`}
               placeholder="Enter name"
+              maxLength={150}
               required
             />
+            {errors.name && <p className="text-sm text-red-600 mt-1">{errors.name}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block mb-2 text-gray-700">Unit Price ($)</label>
+              <label className="block mb-2 text-gray-700">Unit Price *</label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
                 value={formData.unitPrice}
                 onChange={(e) => setFormData({ ...formData, unitPrice: parseFloat(e.target.value) || 0 })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600"
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600 ${errors.unitPrice ? 'border-red-500' : 'border-gray-300'}`}
               />
+              {errors.unitPrice && <p className="text-sm text-red-600 mt-1">{errors.unitPrice}</p>}
             </div>
             <div>
-              <label className="block mb-2 text-gray-700">Unit</label>
+              <label className="block mb-2 text-gray-700">Unit *</label>
               <input
                 type="text"
                 value={formData.unit}
                 onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600"
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600 ${errors.unit ? 'border-red-500' : 'border-gray-300'}`}
                 placeholder="ml, piece, gram, etc."
+                maxLength={30}
+                required
               />
+              {errors.unit && <p className="text-sm text-red-600 mt-1">{errors.unit}</p>}
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block mb-2 text-gray-700">Stock Quantity</label>
+              <label className="block mb-2 text-gray-700">Stock Quantity {formData.type === 'material' ? '*' : ''}</label>
               <input
                 type="number"
                 min="0"
@@ -182,11 +234,12 @@ function MaterialToolModal({ item, onClose, onSave }: MaterialToolModalProps) {
                     stockQuantity: e.target.value === '' ? undefined : parseInt(e.target.value, 10) || 0,
                   })
                 }
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600 disabled:bg-gray-100"
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600 disabled:bg-gray-100 ${errors.stockQuantity ? 'border-red-500' : 'border-gray-300'}`}
               />
               {formData.type === 'tool' && (
                 <p className="text-xs text-gray-500 mt-1">Tools are not stock-tracked by default.</p>
               )}
+              {errors.stockQuantity && <p className="text-sm text-red-600 mt-1">{errors.stockQuantity}</p>}
             </div>
             <div>
               <label className="block mb-2 text-gray-700">Supplier</label>
@@ -196,8 +249,52 @@ function MaterialToolModal({ item, onClose, onSave }: MaterialToolModalProps) {
                 onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600"
                 placeholder="Supplier name"
+                maxLength={150}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block mb-2 text-gray-700">Practitioner types *</label>
+            <p className="text-xs text-gray-500 mb-2">Doctors of these professions will see this item in their inventory.</p>
+            <div className="space-y-2 border border-gray-200 rounded-lg p-3 max-h-40 overflow-auto">
+              {types.map((type) => (
+                <label key={type.id} className="flex items-center gap-2 text-sm text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={(formData.practitionerTypeIds ?? []).includes(type.id)}
+                    disabled={!!lockPractitionerTypeId}
+                    onChange={() => toggleId('practitionerTypeIds', type.id)}
+                    className="rounded border-gray-300"
+                  />
+                  {type.name}
+                </label>
+              ))}
+            </div>
+            {errors.practitionerTypeIds && <p className="text-sm text-red-600 mt-1">{errors.practitionerTypeIds}</p>}
+          </div>
+
+          <div>
+            <label className="block mb-2 text-gray-700">Linked services *</label>
+            <p className="text-xs text-gray-500 mb-2">Only services allowed for the selected professions are listed.</p>
+            <div className="space-y-2 border border-gray-200 rounded-lg p-3 max-h-40 overflow-auto">
+              {compatibleServices.length === 0 ? (
+                <p className="text-sm text-gray-500">Select a practitioner type first, or add services for that profession.</p>
+              ) : (
+                compatibleServices.map((svc) => (
+                  <label key={svc.id} className="flex items-center gap-2 text-sm text-gray-800">
+                    <input
+                      type="checkbox"
+                      checked={(formData.serviceIds ?? []).includes(svc.id)}
+                      onChange={() => toggleId('serviceIds', svc.id)}
+                      className="rounded border-gray-300"
+                    />
+                    {svc.name}
+                  </label>
+                ))
+              )}
+            </div>
+            {errors.serviceIds && <p className="text-sm text-red-600 mt-1">{errors.serviceIds}</p>}
           </div>
 
           <div>
@@ -207,6 +304,7 @@ function MaterialToolModal({ item, onClose, onSave }: MaterialToolModalProps) {
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-600"
               rows={3}
+              maxLength={500}
               placeholder="Additional notes..."
             />
           </div>
@@ -238,6 +336,8 @@ const INVENTORY_ROLES = ['admin', 'superadmin', 'assistant', 'doctor'] as const;
 export default function MaterialsToolsView() {
   const { user } = useAuth();
   const canMutate = INVENTORY_ROLES.includes((user?.role ?? '') as (typeof INVENTORY_ROLES)[number]);
+  const canDelete = user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'assistant';
+  const lockPractitionerTypeId = user?.role === 'doctor' ? user.practitionerTypeId : null;
 
   const [items, setItems] = useState<MaterialOrTool[]>([]);
   const [loading, setLoading] = useState(true);
@@ -346,7 +446,11 @@ export default function MaterialsToolsView() {
         <div>
           <h1 className="text-2xl text-gray-900 mb-1">Materials & Tools</h1>
           <p className="text-gray-600">
-            {loading ? 'Loading…' : `${items.length} items in inventory`}
+            {loading
+              ? 'Loading…'
+              : user?.role === 'doctor'
+                ? `${items.length} items for your profession`
+                : `${items.length} items in inventory`}
           </p>
         </div>
         {canMutate && (
@@ -462,6 +566,8 @@ export default function MaterialsToolsView() {
                   <th className="text-left px-6 py-3 text-sm text-gray-600">Type</th>
                   <th className="text-left px-6 py-3 text-sm text-gray-600">Unit Price</th>
                   <th className="text-left px-6 py-3 text-sm text-gray-600">Stock</th>
+                  <th className="text-left px-6 py-3 text-sm text-gray-600">Profession</th>
+                  <th className="text-left px-6 py-3 text-sm text-gray-600">Services</th>
                   <th className="text-left px-6 py-3 text-sm text-gray-600">Supplier</th>
                   {canMutate && <th className="text-right px-6 py-3 text-sm text-gray-600">Actions</th>}
                 </tr>
@@ -469,7 +575,7 @@ export default function MaterialsToolsView() {
               <tbody className="divide-y divide-gray-200">
                 {filteredItems.length === 0 ? (
                   <tr>
-                    <td colSpan={canMutate ? 6 : 5} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={canMutate ? 8 : 7} className="px-6 py-12 text-center text-gray-500">
                       No items found
                     </td>
                   </tr>
@@ -503,6 +609,12 @@ export default function MaterialsToolsView() {
                           ? `${item.stockQuantity} ${item.unit}`
                           : 'N/A'}
                       </td>
+                      <td className="px-6 py-4 text-gray-600 text-sm">
+                        {(item.practitionerTypes ?? []).map((t) => t.name).join(', ') || '—'}
+                      </td>
+                      <td className="px-6 py-4 text-gray-600 text-sm">
+                        {(item.services ?? []).map((s) => s.name).join(', ') || '—'}
+                      </td>
                       <td className="px-6 py-4 text-gray-600">{item.supplier || 'N/A'}</td>
                       {canMutate && (
                         <td className="px-6 py-4">
@@ -515,14 +627,16 @@ export default function MaterialsToolsView() {
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(item.id)}
-                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                              title="Delete"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(item.id)}
+                                className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       )}
@@ -540,6 +654,7 @@ export default function MaterialsToolsView() {
           item={selectedItem}
           onClose={() => setIsModalOpen(false)}
           onSave={handleSave}
+          lockPractitionerTypeId={lockPractitionerTypeId}
         />
       )}
     </div>

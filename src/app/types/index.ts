@@ -9,6 +9,10 @@ export interface MaterialOrTool {
   stockQuantity?: number;
   supplier?: string;
   notes?: string;
+  practitionerTypeIds?: string[];
+  practitionerTypes?: { id: string; name: string }[];
+  serviceIds?: string[];
+  services?: { id: string; name: string }[];
 }
 
 export interface SessionMaterialUsage {
@@ -50,6 +54,10 @@ export interface SessionRecord {
   netProfit: number;
   notes?: string;
   performedBy: string;
+  paymentMethod?: string | null;
+  paymentAmount?: number | null;
+  clinicalNotes?: string | null;
+  needsClinicalConfirm?: boolean;
 }
 
 export interface Coupon {

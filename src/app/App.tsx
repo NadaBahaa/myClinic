@@ -7,7 +7,7 @@ import Login from './components/Login';
 import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
 import type { SystemUser, UserPermissions } from './components/UserDetailModal';
-import { PractitionerTypeProvider } from './contexts/PractitionerTypeContext';
+import { ClinicConfigProvider } from '../lib/i18n/LocaleContext';
 import { authService } from '../lib/services/authService';
 import { useAuthStore } from '../lib/stores/authStore';
 import { dispatchAuthSessionChanged, getToken } from '../lib/api';
@@ -38,6 +38,7 @@ export interface User {
   isActive?: boolean;
   practitionerTypeId?: string | null;
   doctorId?: string | null;
+  locale?: 'en' | 'ar';
   permissions: UserPermissions;
   /** Module keys enabled for this user's role (from Super Admin Modules). Absent or true = visible. */
   moduleVisibility?: Record<string, boolean>;
@@ -349,6 +350,7 @@ function App() {
 
   return (
     <AuthContext.Provider value={{ user, login, logout, allUsers, updateAllUsers }}>
+      <ClinicConfigProvider>
       <PractitionerTypeProvider>
         <DndProvider backend={HTML5Backend}>
           <div className="min-h-screen bg-gray-50">
@@ -357,6 +359,7 @@ function App() {
           </div>
         </DndProvider>
       </PractitionerTypeProvider>
+      </ClinicConfigProvider>
     </AuthContext.Provider>
   );
 }

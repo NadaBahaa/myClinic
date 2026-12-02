@@ -21,7 +21,7 @@ class AppointmentService
 
     public function buildListQuery(Request $request): Builder
     {
-        $query = Appointment::with(['patient', 'doctor', 'services', 'sessionRecord']);
+        $query = Appointment::with(['patient', 'doctor', 'services', 'sessionRecord.patientFile']);
 
         $this->authz->scopeAppointmentsQuery($query, $request);
 
@@ -143,7 +143,7 @@ class AppointmentService
 
     public function byDate(string $date, Request $request): Collection
     {
-        $query = Appointment::with(['patient', 'doctor', 'services', 'sessionRecord'])->whereDate('date', $date);
+        $query = Appointment::with(['patient', 'doctor', 'services', 'sessionRecord.patientFile'])->whereDate('date', $date);
         $this->authz->scopeAppointmentsQuery($query, $request);
 
         return $query->get();
@@ -158,7 +158,7 @@ class AppointmentService
             }
         }
 
-        return Appointment::with(['patient', 'doctor', 'services'])
+        return Appointment::with(['patient', 'doctor', 'services', 'sessionRecord.patientFile'])
             ->where('doctor_id', $doctor->id)
             ->latest('date')
             ->get();

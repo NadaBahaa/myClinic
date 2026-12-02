@@ -9,10 +9,11 @@ import {
 } from 'recharts';
 import { useAuth } from '../App';
 import { useRoleNavigation } from '../../lib/navigation/useRoleNavigation';
-import { reportsService, type ReportSession, type FinancialReportResponse } from '../../lib/services/reportsService';
+import { reportsService, type ReportSession, type FinancialReportResponse, type EndOfDayReport } from '../../lib/services/reportsService';
 import { patientFileService } from '../../lib/services/patientFileService';
 import { authService } from '../../lib/services/authService';
-import DashboardShell from './DashboardShell';
+import SpreadsheetExchangeBar from './SpreadsheetExchangeBar';
+import LanguageSwitcher from './LanguageSwitcher';
 import { toast } from 'sonner';
 
 const CHART_COLORS = ['#e91e8c', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#6366f1'];
@@ -21,7 +22,15 @@ interface AccountantDashboardProps {
   embedded?: boolean;
 }
 
-type ReportView = 'overview' | 'sessions' | 'doctors' | 'services';
+type ReportView = 'overview' | 'sessions' | 'doctors' | 'services' | 'eod';
+
+function todayLocal(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export default function AccountantDashboard({ embedded = false }: AccountantDashboardProps) {
   const { user, logout } = useAuth();
@@ -39,6 +48,11 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
   // Financial report state
   const [financial, setFinancial] = useState<FinancialReportResponse | null>(null);
   const [loadingFinancial, setLoadingFinancial] = useState(true);
+
+  // End of day
+  const [eodDate, setEodDate] = useState(todayLocal());
+  const [eod, setEod] = useState<EndOfDayReport | null>(null);
+  const [loadingEod, setLoadingEod] = useState(false);
 
   // Filters
   const [dateFrom, setDateFrom] = useState('');
@@ -72,10 +86,23 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
       .finally(() => setLoadingFinancial(false));
   };
 
+  const fetchEod = (date = eodDate) => {
+    setLoadingEod(true);
+    reportsService
+      .getEndOfDay(date)
+      .then(setEod)
+      .catch(() => toast.error('Failed to load end-of-day report'))
+      .finally(() => setLoadingEod(false));
+  };
+
   useEffect(() => {
     fetchSessions();
     fetchFinancial();
   }, [page, dateFrom, dateTo]);
+
+  useEffect(() => {
+    if (activeView === 'eod') fetchEod();
+  }, [activeView]);
 
   const handleSearch = () => {
     setPage(1);
@@ -149,6 +176,7 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
 
   const nav: { label: string; view: ReportView; icon: React.ReactNode }[] = [
     { label: 'Overview', view: 'overview', icon: <BarChart2 className="w-4 h-4" /> },
+    { label: 'End of day', view: 'eod', icon: <Package className="w-4 h-4" /> },
     { label: 'Sessions', view: 'sessions', icon: <FileText className="w-4 h-4" /> },
     { label: 'By Doctor', view: 'doctors', icon: <Users className="w-4 h-4" /> },
     { label: 'By Service', view: 'services', icon: <Scissors className="w-4 h-4" /> },
@@ -189,6 +217,11 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
             className="px-4 py-2 border border-purple-600 text-purple-700 rounded-lg hover:bg-purple-50 flex items-center gap-2">
             <Download className="w-4 h-4" /> Full Report CSV
           </button>
+          <SpreadsheetExchangeBar
+            entity="sales"
+            canImport={user?.role === 'admin' || user?.role === 'accountant' || user?.role === 'superadmin'}
+            onImported={() => { fetchSessions(); fetchFinancial(); }}
+          />
         </div>
 
         {/* Summary Cards */}
@@ -338,6 +371,179 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
               <div className="bg-white rounded-xl p-8 text-center text-gray-500">
                 No data available for the selected period.
               </div>
+            )}
+          </div>
+        )}
+
+        {/* END OF DAY VIEW */}
+        {activeView === 'eod' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl shadow-sm p-4 flex flex-wrap items-end gap-3">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Report date</label>
+                <input
+                  type="date"
+                  value={eodDate}
+                  onChange={(e) => setEodDate(e.target.value)}
+                  className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => fetchEod(eodDate)}
+                className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 flex items-center gap-2"
+              >
+                <RefreshCw className="w-4 h-4" /> Load report
+              </button>
+            </div>
+
+            {loadingEod ? (
+              <div className="bg-white rounded-xl p-8 text-center text-gray-500">Loading end-of-day report…</div>
+            ) : !eod ? (
+              <div className="bg-white rounded-xl p-8 text-center text-gray-500">No report loaded yet.</div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                    <p className="text-xs text-gray-500 mb-1">Patients treated</p>
+                    <p className="text-2xl font-semibold text-gray-900">{eod.summary.unique_patients}</p>
+                    <p className="text-xs text-gray-500 mt-1">{eod.summary.appointments_count} appointments · {eod.summary.sessions_count} sessions</p>
+                  </div>
+                  <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                    <p className="text-xs text-gray-500 mb-1">Payments total ({eod.currency})</p>
+                    <p className="text-2xl font-semibold text-emerald-700">{eod.summary.payments_total.toFixed(2)}</p>
+                    <p className="text-xs text-gray-500 mt-1">Cash {eod.summary.payments_cash.toFixed(2)} · Visa {eod.summary.payments_visa.toFixed(2)}</p>
+                  </div>
+                  <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                    <p className="text-xs text-gray-500 mb-1">Materials used</p>
+                    <p className="text-2xl font-semibold text-gray-900">{eod.summary.materials_qty_used}</p>
+                    <p className="text-xs text-gray-500 mt-1">Cost {eod.summary.materials_cost.toFixed(2)} {eod.currency}</p>
+                  </div>
+                  <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                    <p className="text-xs text-gray-500 mb-1">Low stock items</p>
+                    <p className={`text-2xl font-semibold ${eod.summary.low_stock_items > 0 ? 'text-amber-600' : 'text-gray-900'}`}>
+                      {eod.summary.low_stock_items}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+                  <div className="px-4 py-3 border-b border-gray-100">
+                    <h3 className="font-medium text-gray-900">Patients & payments — {eod.date}</h3>
+                  </div>
+                  {eod.patients.length === 0 ? (
+                    <div className="p-6 text-sm text-gray-500">No sessions recorded for this day.</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-gray-50 text-left text-gray-600">
+                          <tr>
+                            <th className="px-4 py-2">Patient</th>
+                            <th className="px-4 py-2">Sessions</th>
+                            <th className="px-4 py-2 text-right">Cash</th>
+                            <th className="px-4 py-2 text-right">Visa</th>
+                            <th className="px-4 py-2 text-right">Total paid</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {eod.patients.map((p) => (
+                            <tr key={p.patientId ?? p.patientName} className="border-t border-gray-100 align-top">
+                              <td className="px-4 py-3">
+                                <div className="font-medium text-gray-900">{p.patientName}</div>
+                                {p.patientPhone && <div className="text-xs text-gray-500">{p.patientPhone}</div>}
+                                <ul className="mt-2 space-y-1 text-xs text-gray-600">
+                                  {p.sessions.map((s) => (
+                                    <li key={s.sessionId}>
+                                      {s.serviceName} · {s.amount.toFixed(2)} {eod.currency} ({s.paymentMethod || '—'}) · {s.doctorName}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </td>
+                              <td className="px-4 py-3">{p.sessionsCount}</td>
+                              <td className="px-4 py-3 text-right">{p.cashPaid.toFixed(2)}</td>
+                              <td className="px-4 py-3 text-right">{p.visaPaid.toFixed(2)}</td>
+                              <td className="px-4 py-3 text-right font-semibold">{p.totalPaid.toFixed(2)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+                    <div className="px-4 py-3 border-b border-gray-100">
+                      <h3 className="font-medium text-gray-900">Materials used today</h3>
+                    </div>
+                    {eod.materialsUsed.length === 0 ? (
+                      <div className="p-6 text-sm text-gray-500">No materials recorded on sessions.</div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-gray-50 text-left text-gray-600">
+                            <tr>
+                              <th className="px-4 py-2">Material</th>
+                              <th className="px-4 py-2 text-right">Used</th>
+                              <th className="px-4 py-2 text-right">Cost</th>
+                              <th className="px-4 py-2 text-right">Stock left</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {eod.materialsUsed.map((m) => (
+                              <tr key={m.materialId ?? m.materialName} className="border-t border-gray-100">
+                                <td className="px-4 py-2">{m.materialName}</td>
+                                <td className="px-4 py-2 text-right">{m.quantityUsed} {m.unit || ''}</td>
+                                <td className="px-4 py-2 text-right">{m.totalCost.toFixed(2)}</td>
+                                <td className={`px-4 py-2 text-right ${m.isLowStock ? 'text-amber-600 font-semibold' : ''}`}>
+                                  {m.stockLeft == null ? 'n/a' : m.stockLeft}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+                    <div className="px-4 py-3 border-b border-gray-100">
+                      <h3 className="font-medium text-gray-900">Stock left (used today / low stock)</h3>
+                    </div>
+                    {eod.stockSnapshot.length === 0 ? (
+                      <div className="p-6 text-sm text-gray-500">No tracked stock to show.</div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-gray-50 text-left text-gray-600">
+                            <tr>
+                              <th className="px-4 py-2">Material</th>
+                              <th className="px-4 py-2 text-right">Used today</th>
+                              <th className="px-4 py-2 text-right">Left</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {eod.stockSnapshot.map((row) => (
+                              <tr key={row.materialId} className="border-t border-gray-100">
+                                <td className="px-4 py-2">
+                                  {row.name}
+                                  {row.isLowStock && (
+                                    <span className="ml-2 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Low</span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-2 text-right">{row.quantityUsedToday}</td>
+                                <td className={`px-4 py-2 text-right ${row.isLowStock ? 'text-amber-600 font-semibold' : ''}`}>
+                                  {row.stockLeft == null ? 'n/a' : `${row.stockLeft} ${row.unit || ''}`}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
             )}
           </div>
         )}
@@ -603,6 +809,7 @@ export default function AccountantDashboard({ embedded = false }: AccountantDash
           </div>
           <p className="text-sm text-gray-600">{user?.name}</p>
           <p className="text-xs text-gray-500">{user?.email}</p>
+          <LanguageSwitcher />
           <span className="inline-block mt-2 px-2 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full">Accountant</span>
         </>
       }

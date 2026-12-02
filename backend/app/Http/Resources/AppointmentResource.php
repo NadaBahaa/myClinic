@@ -35,6 +35,10 @@ class AppointmentResource extends JsonResource
             'servicePrice'=> $firstService ? (float) $firstService->price : null,
             'isPaid'      => $isPaid,
             'sessionRecordId' => $isPaid ? $this->sessionRecord->uuid : null,
+            'patientFileId'   => $isPaid ? $this->sessionRecord->patientFile?->uuid : null,
+            'paymentMethod'   => $isPaid ? $this->sessionRecord->payment_method : null,
+            'paymentAmount'   => $isPaid ? (float) $this->sessionRecord->payment_amount : null,
+            'needsClinicalConfirm' => $isPaid && $this->sessionRecord->clinical_confirmed_at === null,
             'isPayable'   => ! $isPaid
                 && $this->status !== 'cancelled'
                 && $checkout->hasSessionStarted($this->resource),

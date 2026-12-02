@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\MaterialOrTool;
+use App\Models\PractitionerType;
+use App\Models\Service;
 use Illuminate\Database\Seeder;
 
 class MaterialOrToolSeeder extends Seeder
@@ -64,6 +66,38 @@ class MaterialOrToolSeeder extends Seeder
 
         foreach ($items as $item) {
             MaterialOrTool::updateOrCreate(['uuid' => $item['uuid']], $item);
+        }
+
+        $derm = PractitionerType::where('name', 'Dermatologist')->first();
+        $laser = PractitionerType::where('name', 'Laser Specialist')->first();
+        $surgeon = PractitionerType::where('name', 'Cosmetic Surgeon')->first();
+        $esthetician = PractitionerType::where('name', 'Esthetician')->first();
+
+        $facial = Service::where('name', 'Facial Treatment')->first();
+        $laserHair = Service::where('name', 'Laser Hair Removal')->first();
+        $fillers = Service::where('name', 'Dermal Fillers')->first();
+
+        $links = [
+            'Hyaluronic Acid Filler' => [[$derm, $surgeon], [$fillers]],
+            'Botox Injectable'       => [[$derm, $surgeon], [$fillers]],
+            'Laser Handpiece'        => [[$laser], [$laserHair]],
+            'Chemical Peel Solution' => [[$derm, $esthetician], [$facial]],
+            'Disposable Gloves (Box)'=> [[$derm, $laser, $surgeon, $esthetician], array_filter([$facial, $laserHair, $fillers])],
+        ];
+
+        foreach ($links as $name => [$types, $services]) {
+            $item = MaterialOrTool::where('name', $name)->first();
+            if (! $item) {
+                continue;
+            }
+            $item->practitionerTypes()->sync(array_filter(array_map(fn ($t) => $t?->id, $types)));
+            $sync = [];
+            foreach (array_filter($services) as $service) {
+                $sync[$service->id] = ['default_quantity' => 1];
+            }
+            if ($sync) {
+                $item->services()->sync($sync);
+            }
         }
     }
 }

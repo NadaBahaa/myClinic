@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use App\Models\PatientFile;
 use App\Models\Service;
 use App\Models\SessionRecord;
+use App\Models\StaffNotification;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -37,20 +38,24 @@ class AppointmentCheckoutService
     /**
      * Record payment by creating a session record and marking the appointment completed.
      */
-    public function checkout(Appointment $appointment, User $actor): SessionRecord
-    {
-        $appointment->loadMissing(['patient', 'doctor', 'services', 'sessionRecord']);
+    public function checkout(
+        Appointment $appointment,
+        User $actor,
+        float $paymentAmount,
+        string $paymentMethod
+    ): SessionRecord {
+        $appointment->loadMissing(['patient', 'doctor.user', 'services', 'sessionRecord']);
 
         if ($appointment->status === 'cancelled') {
-            abort(422, 'Cannot pay for a cancelled appointment.');
+            abort(422, 'Cannot complete a cancelled appointment.');
         }
 
         if ($this->isPaid($appointment)) {
-            abort(422, 'This appointment has already been paid.');
+            abort(422, 'This appointment has already been completed.');
         }
 
         if (! $this->hasSessionStarted($appointment)) {
-            abort(422, 'Payment is available once the session start time has passed.');
+            abort(422, 'Completion is available once the session start time has passed.');
         }
 
         $service = $appointment->services->first();
@@ -58,14 +63,22 @@ class AppointmentCheckoutService
             abort(422, 'Appointment has no linked service to bill.');
         }
 
-        return DB::transaction(function () use ($appointment, $service, $actor) {
+        $method = strtolower($paymentMethod);
+        if (! in_array($method, ['cash', 'visa'], true)) {
+            abort(422, 'Payment method must be cash or visa.');
+        }
+
+        return DB::transaction(function () use ($appointment, $service, $actor, $paymentAmount, $method) {
             $file = PatientFile::getOrCreate($appointment->patient_id, $appointment->doctor_id);
 
             $session = $this->sessions->createFromCheckout(
                 $file,
                 $appointment,
                 $service,
-                $actor->name
+                $actor->name,
+                $paymentAmount,
+                $method,
+                $actor->id
             );
 
             if ($appointment->status !== 'completed') {
@@ -74,17 +87,47 @@ class AppointmentCheckoutService
                 $appointment->patient->update(['last_visit' => $appointment->date]);
             }
 
+            $this->notifyDoctor($appointment, $session, $actor, $file);
+
             ActivityLog::log(
                 $actor->id,
                 'checkout',
                 'appointment',
                 $appointment->uuid,
                 null,
-                ['sessionUuid' => $session->uuid, 'servicePrice' => $session->service_price]
+                [
+                    'sessionUuid'    => $session->uuid,
+                    'paymentAmount'  => $session->payment_amount,
+                    'paymentMethod'  => $session->payment_method,
+                ]
             );
 
-            return $session->load(['materialUsages.material', 'service', 'coupon']);
+            return $session->load(['materialUsages.material', 'service', 'coupon', 'patientFile.patient', 'patientFile.doctor']);
         });
+    }
+
+    private function notifyDoctor(Appointment $appointment, SessionRecord $session, User $actor, PatientFile $file): void
+    {
+        $doctorUserId = $appointment->doctor?->user_id;
+        if (! $doctorUserId || (int) $doctorUserId === (int) $actor->id) {
+            return;
+        }
+
+        StaffNotification::create([
+            'user_id' => $doctorUserId,
+            'type'    => 'session_awaiting_clinical',
+            'title'   => 'Session awaiting your confirmation',
+            'body'    => $appointment->patient?->name.' — '.$session->service_name.'. Add materials, tools, prescription, or photos.',
+            'data'    => [
+                'sessionId'     => $session->uuid,
+                'patientFileId' => $file->uuid,
+                'patientId'     => $appointment->patient?->uuid,
+                'patientName'   => $appointment->patient?->name,
+                'doctorId'      => $appointment->doctor?->uuid,
+                'doctorName'    => $appointment->doctor?->name,
+                'appointmentId' => $appointment->uuid,
+            ],
+        ]);
     }
 
     private function normalizeTime(string $time): string

@@ -35,6 +35,15 @@ class SessionRecordPolicy
         return $this->view($user, $sessionRecord);
     }
 
+    public function clinicalConfirm(User $user, SessionRecord $sessionRecord): bool
+    {
+        if ($user->role === 'accountant' || $user->role === 'assistant') {
+            return false;
+        }
+
+        return $this->view($user, $sessionRecord) && in_array($user->role, ['admin', 'superadmin', 'doctor'], true);
+    }
+
     public function delete(User $user, SessionRecord $sessionRecord): bool
     {
         if ($this->isAdmin($user)) {

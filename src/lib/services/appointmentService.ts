@@ -19,6 +19,10 @@ export interface Appointment {
   isPaid?: boolean;
   isPayable?: boolean;
   sessionRecordId?: string | null;
+  patientFileId?: string | null;
+  paymentMethod?: string | null;
+  paymentAmount?: number | null;
+  needsClinicalConfirm?: boolean;
 }
 
 const cache = new Map<string, { data: Appointment[]; ts: number }>();
@@ -150,10 +154,13 @@ export const appointmentService = {
     invalidateCache();
   },
 
-  async checkout(uuid: string): Promise<{ appointment: Appointment; sessionRecord: { id: string; servicePrice: number } }> {
-    const result = await apiFetch<{ appointment: Appointment; sessionRecord: { id: string; servicePrice: number } }>(
+  async checkout(
+    uuid: string,
+    payload: { paymentAmount: number; paymentMethod: 'cash' | 'visa' },
+  ): Promise<{ appointment: Appointment; sessionRecord: { id: string; servicePrice: number; paymentAmount?: number } }> {
+    const result = await apiFetch<{ appointment: Appointment; sessionRecord: { id: string; servicePrice: number; paymentAmount?: number } }>(
       `/appointments/${uuid}/checkout`,
-      { method: 'POST' }
+      { method: 'POST', body: payload }
     );
     invalidateCache();
     return result;

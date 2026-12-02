@@ -35,7 +35,7 @@ class AuthController extends Controller
 
         $token = $user->createToken('api-token', ['*'], now()->addDays(7))->plainTextToken;
 
-        $user->load(['practitionerType', 'doctor']);
+        $user->load(['practitionerType', 'doctor.practitionerType']);
 
         $userData = (new UserResource($user))->toArray($request);
         $moduleVisibility = $user->role === 'superadmin'
@@ -60,7 +60,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
-        $user->load(['practitionerType', 'doctor']);
+        $user->load(['practitionerType', 'doctor.practitionerType']);
 
         $userData = (new UserResource($user))->toArray($request);
         $moduleVisibility = $user->role === 'superadmin'
@@ -83,6 +83,17 @@ class AuthController extends Controller
         $user->update(['password' => $request->password]);
 
         return response()->json(['message' => 'Password changed successfully']);
+    }
+
+    public function updateLocale(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'locale' => 'required|in:en,ar',
+        ]);
+        $request->user()->update(['locale' => $validated['locale']]);
+        app()->setLocale($validated['locale']);
+
+        return response()->json(['locale' => $validated['locale']]);
     }
 
     /**
